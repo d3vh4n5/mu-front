@@ -3,28 +3,62 @@
  * Captcha Cloudflare Turnstile. Va dentro del <form>: Turnstile agrega ahí el
  * input oculto `cf-turnstile-response` con el token (ver lib/client/captcha.ts).
  * Sin PUBLIC_TURNSTILE_SITE_KEY no se dibuja (captcha desactivado).
+ *
  * "interaction-only": casi nadie lo ve; solo aparece si Cloudflare pide un clic.
+ * Se usa el formato horizontal (300 × 65) y, si el formulario es más angosto
+ * (ej. el widget de login de la barra lateral), se escala para ocupar su ancho.
  */
-interface Props {
-	/** compact (150px) para espacios angostos como el widget de login */
-	size?: 'compact' | 'flexible';
-}
-const { size = 'flexible' } = Astro.props;
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
 ---
 {siteKey && (
-	<div
-		class="cf-turnstile captcha"
-		data-sitekey={siteKey}
-		data-theme="dark"
-		data-language="es"
-		data-size={size}
-		data-appearance="interaction-only"
-	></div>
+	<div class="captcha-fit">
+		<div
+			class="cf-turnstile"
+			data-sitekey={siteKey}
+			data-theme="dark"
+			data-language="es"
+			data-size="normal"
+			data-appearance="interaction-only"
+		></div>
+	</div>
 )}
 
 <style>
-	.captcha {
-		max-width: 100%;
+	.captcha-fit {
+		width: 100%;
+		overflow: hidden;
+	}
+
+	.captcha-fit > .cf-turnstile {
+		width: 300px;
+		transform-origin: top left;
 	}
 </style>
+
+<script>
+	/** Ancho del formato "normal" de Turnstile. */
+	const WIDGET_WIDTH = 300;
+	/** Separación con los campos de arriba, solo cuando el captcha se ve. */
+	const GAP = 12;
+
+	for (const box of document.querySelectorAll<HTMLElement>('.captcha-fit')) {
+		const widget = box.querySelector<HTMLElement>('.cf-turnstile');
+		if (!widget) continue;
+
+		const fit = () => {
+			const available = box.clientWidth;
+			const scale = Math.min(1, available / WIDGET_WIDTH);
+			// offsetHeight no cambia con transform: es la altura real (0 si está oculto)
+			const height = widget.offsetHeight;
+			widget.style.transform = scale < 1 ? `scale(${scale})` : '';
+			widget.style.marginLeft = `${Math.max(0, (available - WIDGET_WIDTH * scale) / 2)}px`;
+			box.style.height = `${Math.ceil(height * scale)}px`;
+			box.style.marginTop = height ? `${GAP}px` : '0';
+		};
+
+		const observer = new ResizeObserver(fit);
+		observer.observe(box);
+		observer.observe(widget);
+		fit();
+	}
+</script>
