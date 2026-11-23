@@ -1,18 +1,17 @@
 import type { APIRoute } from 'astro';
 import { apiKey, apiUrl } from './config/config';
+import { publicForwardHeaders } from '../../lib/server/forward';
 
 export const prerender = false;
 export const runtime = 'nodejs';
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, clientAddress }) => {
   try {
-    const body = await request.json();
+    // El token del captcha va por header: la API rechaza campos que no conoce
+    const { captchaToken, ...body } = (await request.json()) ?? {};
     const response = await fetch(`${apiUrl}/api/v2/auth/forgot-password`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-      },
+      headers: publicForwardHeaders(apiKey, clientAddress, captchaToken),
       body: JSON.stringify(body),
     });
 

@@ -1,21 +1,19 @@
 import type { APIRoute } from 'astro';
 import { apiKey, apiUrl } from './config/config';
 import { isSameOrigin, json, setSessionCookie } from '../../lib/server/session';
+import { publicForwardHeaders } from '../../lib/server/forward';
 
 export const prerender = false;
 export const runtime = 'nodejs';
 
-export const POST: APIRoute = async ({ request, cookies }) => {
+export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
   if (!isSameOrigin(request)) return json({ message: 'Origen no permitido' }, 403);
 
   try {
     const body = await request.json();
     const response = await fetch(`${apiUrl}/api/v2/auth/login`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-      },
+      headers: publicForwardHeaders(apiKey, clientAddress, body?.captchaToken),
       body: JSON.stringify({ login: body?.login, password: body?.password }),
     });
 

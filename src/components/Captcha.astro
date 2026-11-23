@@ -1,0 +1,30 @@
+---
+/**
+ * Captcha Cloudflare Turnstile. Va dentro del <form>: Turnstile agrega ahí el
+ * input oculto `cf-turnstile-response` con el token (ver lib/client/captcha.ts).
+ * Sin PUBLIC_TURNSTILE_SITE_KEY no se dibuja (captcha desactivado).
+ * "interaction-only": casi nadie lo ve; solo aparece si Cloudflare pide un clic.
+ */
+interface Props {
+	/** compact (150px) para espacios angostos como el widget de login */
+	size?: 'compact' | 'flexible';
+}
+const { size = 'flexible' } = Astro.props;
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
+---
+{siteKey && (
+	<div
+		class="cf-turnstile captcha"
+		data-sitekey={siteKey}
+		data-theme="dark"
+		data-language="es"
+		data-size={size}
+		data-appearance="interaction-only"
+	></div>
+)}
+
+<style>
+	.captcha {
+		max-width: 100%;
+	}
+</style>

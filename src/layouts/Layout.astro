@@ -128,6 +128,9 @@ const jsonLd = isHome
 				}
 			} catch (e) {}
 		</script>
+		{import.meta.env.PUBLIC_TURNSTILE_SITE_KEY && (
+			<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+		)}
 	</head>
 	<body class:list={[{ 'is-home': isHome, 'hero-full': heroFull, 'hero-strip': heroStrip }]}>
 		<FireballRain />
