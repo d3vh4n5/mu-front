@@ -2,6 +2,57 @@
 import Main from '../components/Main.astro';
 import Layout from '../layouts/Layout.astro';
 import { config } from '../constants/config';
+import { apiKey, apiUrl } from './api/config/config';
+import { getSessionToken } from '../lib/server/session';
+
+export const prerender = false;
+
+type VipCatalog = {
+	currency: string;
+	contact: { whatsapp: string; whatsappUrl: string } | null;
+	plans: {
+		level: number;
+		name: string;
+		summary: string;
+		options: { days: number; price: number }[];
+	}[];
+};
+
+// Precios y WhatsApp salen de la API (GET /vip/plans): fuente única con el bot de cobro
+let catalog: VipCatalog | null = null;
+try {
+	const res = await fetch(`${apiUrl}/api/v2/vip/plans`, { signal: AbortSignal.timeout(4000) });
+	if (res.ok) catalog = await res.json();
+} catch (error) {
+	console.error('No se pudo obtener el catálogo VIP', error);
+}
+
+// Usuario logueado: el mensaje de WhatsApp lleva la cuenta para que el bot sepa a quién acreditar
+let username: string | null = null;
+const token = getSessionToken(Astro.cookies);
+if (token) {
+	try {
+		const res = await fetch(`${apiUrl}/api/v2/auth/me`, {
+			headers: { 'x-api-key': apiKey, Authorization: `Bearer ${token}` },
+			signal: AbortSignal.timeout(4000),
+		});
+		if (res.ok) username = (await res.json()).username ?? null;
+	} catch {
+		username = null;
+	}
+}
+
+const money = new Intl.NumberFormat('es-AR', {
+	style: 'currency',
+	currency: catalog?.currency ?? 'ARS',
+	maximumFractionDigits: 0,
+});
+
+function payLink(planName: string, days: number): string | null {
+	if (!catalog?.contact || !username) return null;
+	const text = `Hola! Quiero pagar con Mercado Pago el ${planName} por ${days} días para mi cuenta "${username}".`;
+	return `${catalog.contact.whatsappUrl}?text=${encodeURIComponent(text)}`;
+}
 
 const tiers = ["FREE", "VIP 1", "VIP 2", "VIP 3"];
 const rows = [
@@ -75,6 +126,51 @@ const rows = [
 				</table>
 				</div>
 			</section>
+
+			{catalog && catalog.plans.length > 0 && (
+				<section id="precios" class="pricing-section">
+					<div class="section-heading">
+						<p class="eyebrow">Precios</p>
+						<h2>Elegí tu plan</h2>
+						<p>Pagás con Mercado Pago a través de nuestro WhatsApp. El VIP se activa en tu cuenta cuando se acredita el pago.</p>
+					</div>
+
+					<div class="price-grid">
+						{catalog.plans.map((plan) => (
+							<article class="price-card">
+								<h3>{plan.name}</h3>
+								<p class="price-summary">{plan.summary}</p>
+								<ul class="price-options">
+									{plan.options.map((option) => {
+										const link = payLink(plan.name, option.days);
+										return (
+											<li>
+												<span class="price-days">{option.days} días</span>
+												<strong class="price-amount">{money.format(option.price)}</strong>
+												{link ? (
+													<a class="btn btn-pay" href={link} target="_blank" rel="noopener noreferrer">Pagar por WhatsApp</a>
+												) : !username ? (
+													<a class="btn btn-pay" href="#login">Ingresá para comprar</a>
+												) : null}
+											</li>
+										);
+									})}
+								</ul>
+							</article>
+						))}
+					</div>
+
+					<ol class="pay-steps">
+						<li><strong>Ingresá</strong> con tu cuenta en la web.</li>
+						<li><strong>Elegí</strong> el plan y la duración, y tocá "Pagar por WhatsApp".</li>
+						<li>Se abre WhatsApp con tu cuenta y el plan ya escritos: <strong>envialo</strong> y te respondemos con el link de pago de Mercado Pago.</li>
+						<li>Cuando se acredita el pago, <strong>el VIP se activa</strong> en tu cuenta.</li>
+					</ol>
+					{catalog.contact && (
+						<p class="pay-contact">WhatsApp de pagos: <a href={catalog.contact.whatsappUrl} target="_blank" rel="noopener noreferrer">+{catalog.contact.whatsapp}</a></p>
+					)}
+				</section>
+			)}
 
 			<section class="vip-conditions">
 				<h3>Antes de aportar</h3>
@@ -207,6 +303,90 @@ const rows = [
 		font-weight: 700;
 	}
 
+	.pricing-section {
+		margin-top: 34px;
+		scroll-margin-top: 60px;
+	}
+
+	.price-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 12px;
+		margin-top: 20px;
+	}
+
+	.price-card {
+		display: flex;
+		flex-direction: column;
+		padding: 16px;
+		border: 1px solid rgba(207, 178, 121, 0.45);
+		border-radius: 8px;
+		background: linear-gradient(160deg, rgba(120, 30, 10, 0.55), rgba(60, 16, 4, 0.6));
+		box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+		text-align: center;
+	}
+
+	.price-card h3 {
+		margin: 0 0 6px;
+		color: var(--color-danger);
+	}
+
+	.price-summary {
+		margin: 0 0 12px;
+		font-size: 12px;
+		line-height: 1.5;
+	}
+
+	.price-options {
+		display: grid;
+		gap: 10px;
+		margin: auto 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.price-options li {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		padding: 10px;
+		border-radius: 6px;
+		background: rgba(0, 0, 0, 0.25);
+	}
+
+	.price-days {
+		font-size: 11px;
+		text-transform: uppercase;
+		letter-spacing: 1px;
+	}
+
+	.price-amount {
+		color: var(--color-gold-soft);
+		font-size: 20px;
+	}
+
+	.btn-pay {
+		margin-top: 4px;
+		font-size: 12px;
+	}
+
+	.pay-steps {
+		margin: 22px auto 0;
+		max-width: 620px;
+		line-height: 1.7;
+	}
+
+	.pay-contact {
+		text-align: center;
+		font-size: 13px;
+	}
+
+	.pay-contact a {
+		color: var(--color-danger);
+		font-weight: 700;
+	}
+
 	.vip-conditions {
 		margin-top: 30px;
 		padding: 18px 20px;
@@ -232,6 +412,10 @@ const rows = [
 
 		.tier-list {
 			grid-template-columns: repeat(2, 1fr);
+		}
+
+		.price-grid {
+			grid-template-columns: 1fr;
 		}
 
 		.vip-table-card {
