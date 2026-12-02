@@ -339,7 +339,7 @@ const commands = [
 
     const level = $('accLevel');
     if (level) {
-      level.textContent = account.accountLevel > 0 ? `VIP ${account.accountLevel}` : 'FREE';
+      level.textContent = account.accountLevel > 0 ? 'VIP' : 'FREE';
       level.classList.toggle('vip', account.accountLevel > 0);
     }
     const expires = $('accExpires');

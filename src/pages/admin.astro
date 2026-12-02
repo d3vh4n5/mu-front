@@ -66,9 +66,7 @@ import Layout from '../layouts/Layout.astro';
             <div class="vip-field">
               <span class="vip-label" id="vipLevelLabel">Nivel</span>
               <div class="seg" role="radiogroup" aria-labelledby="vipLevelLabel">
-                <label><input type="radio" name="level" value="1"><span>VIP 1</span></label>
-                <label><input type="radio" name="level" value="2"><span>VIP 2</span></label>
-                <label><input type="radio" name="level" value="3" checked><span>VIP 3</span></label>
+                <label><input type="radio" name="level" value="2" checked><span>VIP</span></label>
                 <label class="seg-danger"><input type="radio" name="level" value="0"><span>Quitar</span></label>
               </div>
             </div>
@@ -113,13 +111,6 @@ import Layout from '../layouts/Layout.astro';
             <option value="expiring">Vencen en 7 días</option>
             <option value="expired">Vencidos</option>
             <option value="all">Todos</option>
-          </select>
-          <label class="sr-only" for="vipFilterLevel">Nivel</label>
-          <select id="vipFilterLevel">
-            <option value="">Todos los niveles</option>
-            <option value="1">VIP 1</option>
-            <option value="2">VIP 2</option>
-            <option value="3">VIP 3</option>
           </select>
         </div>
 
@@ -523,6 +514,10 @@ import Layout from '../layouts/Layout.astro';
   };
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+  /** Se vende un solo VIP (AccountLevel 2); los niveles 1 y 3 quedan de cuentas anteriores. */
+  const VIP_LEVEL = 2;
+  const vipName = (level: number) => (level === VIP_LEVEL ? 'VIP' : `VIP ${level} (anterior)`);
+
   const esc = (value: unknown) =>
     String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   const fmtDate = (value: string | null) => (value ? new Date(value).toLocaleString('es-AR') : '-');
@@ -603,7 +598,7 @@ import Layout from '../layouts/Layout.astro';
             ${data.accounts.length ? data.accounts.map((a) => `
               <button type="button" class="result-item" data-open-account="${esc(a.username)}">
                 <span><strong>${esc(a.username)}</strong> <small>${esc(a.email)}</small></span>
-                <span>${a.accountLevel > 0 ? `<small>VIP ${a.accountLevel}</small> ` : ''}${badge(a.status)}</span>
+                <span>${a.accountLevel > 0 ? `<small>${esc(vipName(a.accountLevel))}</small> ` : ''}${badge(a.status)}</span>
               </button>`).join('') : '<p class="result-empty">Sin resultados</p>'}
           </div>
         </div>
@@ -669,8 +664,8 @@ import Layout from '../layouts/Layout.astro';
     if (!accountDetail) return;
     const { account, connection, characters, audit } = data;
     const vipText = account.accountLevel > 0
-      ? `VIP ${account.accountLevel} hasta ${fmtDate(account.vipExpiresAt)}`
-      : account.storedAccountLevel > 0 ? `FREE (VIP ${account.storedAccountLevel} vencido)` : 'FREE';
+      ? `${vipName(account.accountLevel)} hasta ${fmtDate(account.vipExpiresAt)}`
+      : account.storedAccountLevel > 0 ? `FREE (${vipName(account.storedAccountLevel)} vencido)` : 'FREE';
 
     const accountAction = account.status === 'banned'
       ? `<button type="button" class="btn adm-small" data-act="account-unban">Desbanear cuenta</button>`
@@ -701,7 +696,7 @@ import Layout from '../layouts/Layout.astro';
         <form class="vip-form" data-vip-form>
           <label>Nivel
             <select name="level">
-              ${[0, 1, 2, 3].map((l) => `<option value="${l}" ${l === account.accountLevel ? 'selected' : ''}>${l === 0 ? 'FREE (quitar VIP)' : `VIP ${l}`}</option>`).join('')}
+              ${[...new Set([0, VIP_LEVEL, account.accountLevel])].map((l) => `<option value="${l}" ${l === (account.accountLevel || VIP_LEVEL) ? 'selected' : ''}>${l === 0 ? 'FREE (quitar VIP)' : esc(vipName(l))}</option>`).join('')}
             </select>
           </label>
           <label>Días
@@ -855,8 +850,8 @@ import Layout from '../layouts/Layout.astro';
     const message = level === 0
       ? `Quitar el VIP de ${username}. La cuenta pasa a FREE.`
       : mode === 'extend'
-        ? `Sumar ${days} días de VIP ${level} a ${username}. Si el VIP sigue vigente se suma a su vencimiento; si no, cuenta desde hoy.`
-        : `Asignar VIP ${level} por ${days} días a ${username}, desde hoy. Reemplaza el VIP actual.`;
+        ? `Sumar ${days} días de ${vipName(level)} a ${username}. Si el VIP sigue vigente se suma a su vencimiento; si no, cuenta desde hoy.`
+        : `Asignar ${vipName(level)} por ${days} días a ${username}, desde hoy. Reemplaza el VIP actual.`;
     askConfirm({ title: level === 0 ? 'Quitar VIP' : 'Cambiar VIP', message, reasonRequired: false, confirmLabel: level === 0 ? 'Quitar' : 'Guardar', danger: level === 0 },
       async (reason) => {
         const result = await api<{ message: string }>(`accounts/${encodeURIComponent(username)}/vip`, {
@@ -895,9 +890,6 @@ import Layout from '../layouts/Layout.astro';
     const stat = (label: string, value: number) => `<dl class="vip-stat"><dt>${esc(label)}</dt><dd>${fmtNum(value)}</dd></dl>`;
     box.innerHTML = [
       stat('VIP vigentes', data.summary.total),
-      stat('VIP 1', data.summary.byLevel['1'] ?? 0),
-      stat('VIP 2', data.summary.byLevel['2'] ?? 0),
-      stat('VIP 3', data.summary.byLevel['3'] ?? 0),
       stat('Vencen en 7 días', expiring),
       stat('Vencidos', data.summary.expired),
     ].join('');
@@ -908,14 +900,12 @@ import Layout from '../layouts/Layout.astro';
     if (!list || !vipData) return;
     const text = (($('vipFilterText') as HTMLInputElement | null)?.value ?? '').trim().toLowerCase();
     const status = ($('vipFilterStatus') as HTMLSelectElement | null)?.value ?? 'active';
-    const level = ($('vipFilterLevel') as HTMLSelectElement | null)?.value ?? '';
 
     const items = vipData.items.filter((v) => {
       const rem = vipRemaining(v);
       if (status === 'active' && !v.active) return false;
       if (status === 'expired' && v.active) return false;
       if (status === 'expiring' && rem.cls !== 'expiring') return false;
-      if (level && String(v.active ? v.accountLevel : v.storedAccountLevel) !== level) return false;
       if (text && !v.username.toLowerCase().includes(text) && !v.email.toLowerCase().includes(text)) return false;
       return true;
     });
@@ -934,7 +924,7 @@ import Layout from '../layouts/Layout.astro';
                 <td><button type="button" class="link-button" data-open-account="${esc(v.username)}"><strong>${esc(v.username)}</strong></button>
                   ${v.status !== 'active' ? badge(v.status) : ''}</td>
                 <td>${esc(v.email || '-')}</td>
-                <td>VIP ${lvl}</td>
+                <td>${esc(vipName(lvl))}</td>
                 <td>${esc(fmtDate(v.expiresAt))}</td>
                 <td><span class="badge-status st-vip-${rem.cls}">${esc(rem.label)}</span></td>
                 <td>${v.online ? '<span class="st-online">● Online</span>' : '<span class="st-offline">● Offline</span>'}</td>
@@ -967,7 +957,7 @@ import Layout from '../layouts/Layout.astro';
   }
 
   $('refreshVip')?.addEventListener('click', loadVips);
-  ['vipFilterText', 'vipFilterStatus', 'vipFilterLevel'].forEach((id) =>
+  ['vipFilterText', 'vipFilterStatus'].forEach((id) =>
     $(id)?.addEventListener(id === 'vipFilterText' ? 'input' : 'change', renderVipList));
 
   const vipAssignForm = $('vipAssignForm') as HTMLFormElement | null;
@@ -976,7 +966,7 @@ import Layout from '../layouts/Layout.astro';
     const data = new FormData(vipAssignForm!);
     return {
       username: String(data.get('username') ?? '').trim(),
-      level: Number(data.get('level') ?? 3),
+      level: Number(data.get('level') ?? VIP_LEVEL),
       days: Number(data.get('days')),
       mode: (String(data.get('mode') ?? 'extend') as VipMode),
     };
@@ -1000,7 +990,7 @@ import Layout from '../layouts/Layout.astro';
     if (!hint) return;
     const who = username ? `<strong>${esc(username)}</strong>` : 'la cuenta';
     const current = username ? vipData?.items.find((v) => v.username.toLowerCase() === username.toLowerCase()) : undefined;
-    const currentText = current?.active ? `Tiene VIP ${current.accountLevel} hasta el ${esc(fmtDay(new Date(current.expiresAt!)))}. ` : current ? 'Su VIP está vencido. ' : '';
+    const currentText = current?.active ? `Tiene ${esc(vipName(current.accountLevel))} hasta el ${esc(fmtDay(new Date(current.expiresAt!)))}. ` : current ? 'Su VIP está vencido. ' : '';
 
     if (remove) {
       hint.innerHTML = `${currentText}${who} pasa a FREE en el próximo ingreso.`;
@@ -1013,8 +1003,8 @@ import Layout from '../layouts/Layout.astro';
     const base = mode === 'extend' && current?.active ? new Date(current.expiresAt!).getTime() : Date.now();
     const until = `<strong>${esc(fmtDay(new Date(base + days * DAY_MS)))}</strong>`;
     hint.innerHTML = mode === 'extend'
-      ? `${currentText}Suma ${days} días${current?.active ? ' a su vencimiento' : ' desde hoy'}: VIP ${level} hasta el ${until}.`
-      : `${currentText}Reemplaza el VIP actual: VIP ${level} desde hoy hasta el ${until}.`;
+      ? `${currentText}Suma ${days} días${current?.active ? ' a su vencimiento' : ' desde hoy'}: ${esc(vipName(level))} hasta el ${until}.`
+      : `${currentText}Reemplaza el VIP actual: ${esc(vipName(level))} desde hoy hasta el ${until}.`;
   }
 
   vipAssignForm?.addEventListener('click', (event) => {

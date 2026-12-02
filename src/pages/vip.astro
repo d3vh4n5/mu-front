@@ -54,21 +54,32 @@ function payLink(planName: string, days: number): string | null {
 	return `${catalog.contact.whatsappUrl}?text=${encodeURIComponent(text)}`;
 }
 
-const tiers = ["FREE", "VIP 1", "VIP 2", "VIP 3"];
+// FREE = _AL0 y VIP = _AL2 de la config del MU (GameServerInfo - Common/Command/ChaosMix.dat)
+const tiers = ["FREE", "VIP"];
 const rows = [
-  { group: "General", label: "Experiencia", values: ["x100", "x120", "x130", "x150"] },
-  { group: "General", label: "Drop Items", values: ["40%", "50%", "60%", "70%"] },
-  { group: "Resets", label: "Nivel Reset", values: ["400", "390", "370", "350"] },
-  { group: "Resets", label: "Puntos por Reset", values: ["400", "500", "600", "800"] },
-  { group: "Joyas", label: "Soul Success", values: ["50%", "55%", "60%", "75%"] },
-  { group: "Joyas", label: "Life Success", values: ["50%", "55%", "60%", "75%"] },
-  { group: "Chaos Mix", label: "Item +10 / +11", values: ["60%", "65%", "70%", "75%"] },
-  { group: "Chaos Mix", label: "Item +12 / +13", values: ["50%", "55%", "60%", "65%"] },
-  { group: "Chaos Mix", label: "Dinorant / Pets", values: ["70%", "75%", "80%", "85%"] },
+  { group: "General", label: "Experiencia", values: ["x100", "x130"] },
+  { group: "General", label: "Drop Items", values: ["40%", "60%"] },
+  { group: "General", label: "Drop de Zen", values: ["50%", "70%"] },
+  { group: "Resets", label: "Nivel Reset", values: ["400", "370"] },
+  { group: "Resets", label: "Puntos por Reset", values: ["400", "600"] },
+  { group: "Resets", label: "Zen por Reset", values: ["5.000.000", "3.000.000"] },
+  { group: "PK", label: "Limpiar PK", values: ["5.000.000", "1.500.000"] },
+  { group: "Joyas", label: "Soul Success", values: ["50%", "60%"] },
+  { group: "Joyas", label: "Life Success", values: ["50%", "60%"] },
+  { group: "Chaos Mix", label: "Item +10 / +11", values: ["60%", "70%"] },
+  { group: "Chaos Mix", label: "Item +12 / +13", values: ["50%", "60%"] },
+  { group: "Chaos Mix", label: "Dinorant", values: ["70%", "80%"] },
 ];
+
+// Precio por día del plan más corto, para mostrar el ahorro de los más largos
+function savingVsShortest(options: { days: number; price: number }[], option: { days: number; price: number }): number {
+	const shortest = options.reduce((a, b) => (b.days < a.days ? b : a));
+	const full = (shortest.price / shortest.days) * option.days;
+	return Math.round((1 - option.price / full) * 100);
+}
 ---
 
-<Layout heading={{ eyebrow: "Apoya el proyecto", title: `Socio VIP de ${config.project.alias}`, lead: "Tu aporte ayuda a mantener el servidor activo y la comunidad en crecimiento." }} title="Socio VIP" description="Apoya a Mu Campana con el sistema VIP: compara los beneficios de cada nivel frente a la modalidad FREE. El servidor sigue siendo gratuito para todos.">
+<Layout heading={{ eyebrow: "Apoya el proyecto", title: `Socio VIP de ${config.project.alias}`, lead: "Tu aporte ayuda a mantener el servidor activo y la comunidad en crecimiento." }} title="Socio VIP" description="Apoya a Mu Campana con el VIP: compara sus beneficios frente a la modalidad FREE y elegí 7, 15 o 30 días. El servidor sigue siendo gratuito para todos.">
 	<Main>
 		<div class="container">
 
@@ -78,7 +89,7 @@ const rows = [
 				<div class="intro-copy">
 					<h2>Una forma de sumar tu apoyo</h2>
 					<p>MU Campana sigue siendo gratuito para todos. El sistema VIP ofrece beneficios temporales a quienes eligen aportar al mantenimiento, sin convertir la experiencia en un servidor pay-to-win.</p>
-					<p>Elige el nivel que mejor se adapte a ti y revisa la comparación completa antes de aportar. Cada beneficio está pensado para acompañar tu progreso sin quitarle valor al esfuerzo dentro del juego.</p>
+					<p>Hay un solo VIP: elegí por cuántos días lo querés y revisá la comparación completa antes de aportar. Cada beneficio está pensado para acompañar tu progreso sin quitarle valor al esfuerzo dentro del juego.</p>
 					<a class="btn" href="#beneficios">Ver beneficios VIP</a>
 				</div>
 				<div class="support-note">
@@ -90,14 +101,14 @@ const rows = [
 			<section id="beneficios" class="benefits-section">
 				<div class="section-heading">
 					<p class="eyebrow">Comparación de beneficios</p>
-					<h2>Elige tu nivel VIP</h2>
-					<p>Compara cada beneficio con la modalidad FREE y encuentra la opción que más te convenga.</p>
+					<h2>FREE vs VIP</h2>
+					<p>Compará cada beneficio del VIP con la modalidad FREE.</p>
 				</div>
 				<div class="tier-list">
 					{tiers.map((tier, index) => (
 						<div class:list={["tier-card", index === 0 && "tier-free"]}>
 							<strong>{tier}</strong>
-							<span>{index === 0 ? "La experiencia base" : `Nivel de apoyo ${index}`}</span>
+							<span>{index === 0 ? "La experiencia base" : "Todos los beneficios"}</span>
 						</div>
 					))}
 				</div>
@@ -131,7 +142,7 @@ const rows = [
 				<section id="precios" class="pricing-section">
 					<div class="section-heading">
 						<p class="eyebrow">Precios</p>
-						<h2>Elegí tu plan</h2>
+						<h2>Elegí cuántos días</h2>
 						<p>Pagás con Mercado Pago a través de nuestro WhatsApp. El VIP se activa en tu cuenta cuando se acredita el pago.</p>
 					</div>
 
@@ -143,15 +154,20 @@ const rows = [
 								<ul class="price-options">
 									{plan.options.map((option) => {
 										const link = payLink(plan.name, option.days);
+										const saving = savingVsShortest(plan.options, option);
 										return (
 											<li>
 												<span class="price-days">{option.days} días</span>
 												<strong class="price-amount">{money.format(option.price)}</strong>
+												<span class="price-per-day">{money.format(Math.round(option.price / option.days))} por día</span>
+												{saving > 0 && <span class="price-saving">Ahorrás {saving}%</span>}
 												{link ? (
 													<a class="btn btn-pay" href={link} target="_blank" rel="noopener noreferrer">Pagar por WhatsApp</a>
 												) : !username ? (
 													<a class="btn btn-pay" href="#login">Ingresá para comprar</a>
-												) : null}
+												) : (
+													<span class="btn btn-pay btn-pay-off" aria-disabled="true">Pagos no disponibles</span>
+												)}
 											</li>
 										);
 									})}
@@ -162,7 +178,7 @@ const rows = [
 
 					<ol class="pay-steps">
 						<li><strong>Ingresá</strong> con tu cuenta en la web.</li>
-						<li><strong>Elegí</strong> el plan y la duración, y tocá "Pagar por WhatsApp".</li>
+						<li><strong>Elegí</strong> la duración y tocá "Pagar por WhatsApp".</li>
 						<li>Se abre WhatsApp con tu cuenta y el plan ya escritos: <strong>envialo</strong> y te respondemos con el link de pago de Mercado Pago.</li>
 						<li>Cuando se acredita el pago, <strong>el VIP se activa</strong> en tu cuenta.</li>
 					</ol>
@@ -241,9 +257,10 @@ const rows = [
 
 	.tier-list {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-template-columns: repeat(2, 1fr);
 		gap: 8px;
-		margin: 20px 0 10px;
+		max-width: 520px;
+		margin: 20px auto 10px;
 	}
 
 	.tier-card {
@@ -278,8 +295,14 @@ const rows = [
 		color: var(--fg);
 	}
 
+	.vip-table-card {
+		max-width: 720px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
 	.vip-table {
-		min-width: 650px;
+		min-width: 420px;
 	}
 
 	.vip-table th,
@@ -310,9 +333,9 @@ const rows = [
 
 	.price-grid {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 12px;
-		margin-top: 20px;
+		max-width: 720px;
+		margin: 20px auto 0;
 	}
 
 	.price-card {
@@ -339,6 +362,7 @@ const rows = [
 
 	.price-options {
 		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 		gap: 10px;
 		margin: auto 0 0;
 		padding: 0;
@@ -366,9 +390,30 @@ const rows = [
 		font-size: 20px;
 	}
 
+	.price-per-day {
+		font-size: 11px;
+		opacity: 0.8;
+	}
+
+	.price-saving {
+		padding: 2px 8px;
+		border-radius: 10px;
+		background: color-mix(in srgb, var(--color-danger) 25%, transparent);
+		color: var(--color-gold-soft);
+		font-size: 11px;
+		font-weight: 700;
+	}
+
 	.btn-pay {
-		margin-top: 4px;
+		/* Empuja el botón al fondo para que quede alineado entre opciones con y sin "Ahorrás". */
+		margin-top: auto;
 		font-size: 12px;
+	}
+
+	/* Logueado pero la API no tiene WhatsApp de pagos configurado (VIP_WHATSAPP_NUMBER). */
+	.btn-pay-off {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 
 	.pay-steps {
@@ -408,14 +453,6 @@ const rows = [
 		.vip-intro {
 			grid-template-columns: 1fr;
 			padding: 16px;
-		}
-
-		.tier-list {
-			grid-template-columns: repeat(2, 1fr);
-		}
-
-		.price-grid {
-			grid-template-columns: 1fr;
 		}
 
 		.vip-table-card {
