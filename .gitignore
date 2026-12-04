@@ -25,3 +25,8 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# cliente 3D compilado (scripts/build-client3d.mjs)
+public/jugar/
+src/generated/
+.client3d/

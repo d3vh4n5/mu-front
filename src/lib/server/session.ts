@@ -45,6 +45,37 @@ export function isSameOrigin(request: Request): boolean {
   return false;
 }
 
+export type SessionPayload = {
+  username: string;
+  name: string;
+  email: string;
+  accountLevel?: number;
+  roles?: string[];
+  exp?: number;
+};
+
+/**
+ * Valida el token de la cookie contra la API (/auth/me). Devuelve null sin sesión o si
+ * la API lo rechaza (y en ese caso borra la cookie). Si la API no responde, lanza.
+ */
+export async function fetchSession(cookies: AstroCookies): Promise<SessionPayload | null> {
+  const token = getSessionToken(cookies);
+  if (!token) return null;
+  const response = await fetch(`${apiUrl}/api/v2/auth/me`, {
+    cache: 'no-store',
+    headers: { 'x-api-key': apiKey, Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    if (response.status === 401) clearSessionCookie(cookies);
+    return null;
+  }
+  return (await response.json()) as SessionPayload;
+}
+
+export function payloadIsAdmin(payload: SessionPayload | null): boolean {
+  return !!payload && Array.isArray(payload.roles) && payload.roles.includes('admin');
+}
+
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
