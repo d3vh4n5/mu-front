@@ -28,6 +28,7 @@ import Layout from '../layouts/Layout.astro';
         <button type="button" role="tab" class="tab" data-tab="audit" aria-selected="false">Auditoría</button>
         <button type="button" role="tab" class="tab" data-tab="updates" aria-selected="false">Actualizaciones</button>
         <button type="button" role="tab" class="tab" data-tab="news" aria-selected="false">Noticias</button>
+        <button type="button" role="tab" class="tab" data-tab="benefits" aria-selected="false">Beneficios</button>
       </nav>
 
       <p id="flash" class="flash" role="status" aria-live="polite"></p>
@@ -188,6 +189,105 @@ import Layout from '../layouts/Layout.astro';
         </form>
 
         <div id="newsList"></div>
+      </section>
+
+      <section data-panel="benefits" class="panel" hidden>
+        <div class="panel-title">
+          <h2>Beneficios</h2>
+          <div class="row-actions">
+            <button type="button" class="link-button" id="refreshBenefits">Actualizar</button>
+            <button type="button" class="btn" id="newPromo">+ Nueva promo</button>
+          </div>
+        </div>
+
+        <p class="bnf-clock">Hora del servidor: <strong id="bnfServerNow">-</strong>
+          <small class="muted">Todas las fechas de esta sección se cargan y se muestran en esta hora (la misma con la que el juego vence el VIP).</small></p>
+
+        <div id="bnfCurrent" class="detail"></div>
+
+        <form id="promoForm" class="detail news-form" hidden novalidate>
+          <h3 id="promoFormTitle">Nueva promo</h3>
+          <div class="news-form-row">
+            <label>Tipo
+              <select name="type">
+                <option value="welcome">Bienvenida (cuentas y personajes nuevos)</option>
+                <option value="activity">Actividad (VIP por entrar al juego)</option>
+              </select>
+            </label>
+            <label>Nombre
+              <input name="name" type="text" maxlength="80" autocomplete="off" placeholder="Ej: Lanzamiento">
+            </label>
+          </div>
+          <div class="news-form-row">
+            <label>Desde <small>(hora del servidor)</small>
+              <input name="startsAt" type="datetime-local">
+            </label>
+            <label>Hasta <small>(hora del servidor, no incluida)</small>
+              <input name="endsAt" type="datetime-local">
+            </label>
+          </div>
+          <p class="bnf-hint" id="promoTypeHint"></p>
+          <div class="news-form-row checks" data-welcome-only>
+            <label class="check"><input name="vipEnabled" type="checkbox"> Dar VIP al registrarse</label>
+          </div>
+          <div class="news-form-row" data-vip-fields>
+            <label data-welcome-only>Duración del VIP
+              <select name="vipMode">
+                <option value="days">Días desde el registro</option>
+                <option value="until">Hasta una fecha</option>
+              </select>
+            </label>
+            <label data-mode="days">Días de VIP
+              <input name="vipDays" type="number" min="1" max="365" inputmode="numeric">
+            </label>
+            <label data-mode="until">VIP hasta <small>(hora del servidor)</small>
+              <input name="vipUntil" type="datetime-local">
+            </label>
+          </div>
+          <div class="news-form-row" data-welcome-only>
+            <label>Puntos extra por personaje nuevo
+              <input name="bonusPoints" type="number" min="0" max="65535" value="0" inputmode="numeric">
+            </label>
+          </div>
+          <p id="promoFormError" class="error"></p>
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" id="promoCancel">Cancelar</button>
+            <button type="submit" class="btn" id="promoSave">Guardar</button>
+          </div>
+        </form>
+
+        <h3 class="bnf-subtitle">Promos</h3>
+        <div id="promoList"></div>
+
+        <form id="bnfDefaultForm" class="detail news-form" novalidate>
+          <h3>Bienvenida fija <small>(rige cuando no hay una promo de bienvenida vigente)</small></h3>
+          <div class="news-form-row checks">
+            <label class="check"><input name="vipEnabled" type="checkbox"> Dar VIP al registrarse</label>
+          </div>
+          <div class="news-form-row" data-vip-fields>
+            <label>Duración del VIP
+              <select name="vipMode">
+                <option value="days">Días desde el registro</option>
+                <option value="until">Hasta una fecha</option>
+              </select>
+            </label>
+            <label data-mode="days">Días de VIP
+              <input name="vipDays" type="number" min="1" max="365" inputmode="numeric">
+            </label>
+            <label data-mode="until">VIP hasta <small>(hora del servidor)</small>
+              <input name="vipUntil" type="datetime-local">
+            </label>
+          </div>
+          <div class="news-form-row">
+            <label>Puntos extra por personaje nuevo
+              <input name="bonusPoints" type="number" min="0" max="65535" value="0" inputmode="numeric">
+            </label>
+          </div>
+          <p id="bnfDefaultError" class="error"></p>
+          <div class="dialog-actions">
+            <button type="submit" class="btn" id="bnfDefaultSave">Guardar bienvenida fija</button>
+          </div>
+        </form>
       </section>
     </div>
 
@@ -451,6 +551,23 @@ import Layout from '../layouts/Layout.astro';
   .st-scheduled { color: var(--color-danger); }
   .st-draft { color: color-mix(in srgb, var(--fg) 70%, transparent); }
   .muted { opacity: 0.65; }
+
+  .news-form input[type="number"] {
+    padding: 8px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
+    background: #120c1c; color: var(--fg); font: inherit; font-weight: 400; font-size: 13px;
+  }
+  .news-form input:disabled, .news-form select:disabled { opacity: 0.5; }
+  .bnf-clock { display: grid; gap: 2px; margin: 4px 0 10px; font-size: 13px; }
+  .bnf-clock small { font-size: 11px; }
+  .bnf-hint { margin: 0; font-size: 12px; opacity: 0.85; }
+  .bnf-hint:empty { display: none; }
+  .bnf-subtitle { margin: 18px 0 8px; font-size: 15px; text-align: left; background: none; padding: 0; }
+  .bnf-now { display: grid; gap: 6px; font-size: 13px; }
+  .bnf-now dt { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.65; }
+  .bnf-now dd { margin: 0 0 6px; }
+  .st-vigente { color: var(--color-succes); }
+  .st-programada { color: var(--color-danger); }
+  .st-terminada, .st-cancelada { color: color-mix(in srgb, var(--fg) 60%, transparent); }
 </style>
 
 <script>
@@ -480,6 +597,27 @@ import Layout from '../layouts/Layout.astro';
       money: number; map: { name: string; x: number; y: number };
     }[];
     audit: AuditEntry[];
+    benefits?: BenefitLog[];
+  };
+  /** Fechas de beneficios: hora del SQL Server, sin zona ("2026-01-15T23:59"). */
+  type BenefitSourceView = {
+    vipEnabled: boolean; vipMode: 'days' | 'until'; vipDays: number | null; vipUntil: string | null; bonusPoints: number;
+  };
+  type PromoStatus = 'programada' | 'vigente' | 'terminada' | 'cancelada';
+  type PromoView = BenefitSourceView & {
+    id: number; type: 'welcome' | 'activity'; name: string; startsAt: string; endsAt: string;
+    cancelled: boolean; status: PromoStatus; grantedAccounts: number; createdBy: string; updatedBy: string | null;
+  };
+  type BenefitsOverview = {
+    serverNow: string;
+    current: { welcome: PromoView | null; activity: PromoView | null };
+    defaults: BenefitSourceView;
+    promotions: PromoView[];
+  };
+  type BenefitLog = {
+    kind: 'welcome' | 'character' | 'activity'; promotionId: number | null; promotionName: string | null;
+    characterName: string | null; vipDays: number | null; vipExpiresBefore: string | null; vipExpiresAfter: string | null;
+    bonusPoints: number | null; createdAt: string;
   };
   type OnlineEntry = { username: string; character: string | null; server: string | null; ip: string | null; since: string | null };
   type PublishedFile =
@@ -511,6 +649,14 @@ import Layout from '../layouts/Layout.astro';
     'news.create': 'Noticia creada',
     'news.update': 'Noticia editada',
     'news.delete': 'Noticia borrada',
+    'benefits.default.update': 'Bienvenida fija editada',
+    'promotion.create': 'Promo creada',
+    'promotion.update': 'Promo editada',
+    'promotion.cancel': 'Promo cancelada',
+    'promotion.delete': 'Promo borrada',
+  };
+  const TARGET_LABEL: Record<string, string> = {
+    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios',
   };
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -563,6 +709,7 @@ import Layout from '../layouts/Layout.astro';
     audit: () => loadAudit(),
     updates: () => loadUpdates(),
     news: () => loadNews(),
+    benefits: () => loadBenefits(),
   };
 
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((tab) => {
@@ -652,7 +799,7 @@ import Layout from '../layouts/Layout.astro';
                 <td>${esc(fmtDate(e.CreatedAt))}</td>
                 <td>${esc(e.AdminUser)}</td>
                 <td>${esc(ACTION_LABEL[e.Action] ?? e.Action)}</td>
-                ${showTarget ? `<td>${esc(e.Target)} <span class="muted">(${e.TargetType === 'account' ? 'cuenta' : 'pj'})</span></td>` : ''}
+                ${showTarget ? `<td>${esc(e.Target)} <span class="muted">(${esc(TARGET_LABEL[e.TargetType] ?? e.TargetType)})</span></td>` : ''}
                 <td class="wrap">${esc(e.Reason ?? '-')}</td>
               </tr>`).join('')}
           </tbody>
@@ -738,6 +885,9 @@ import Layout from '../layouts/Layout.astro';
               </tbody>
             </table>
           </div>` : '<p class="result-empty">La cuenta no tiene personajes.</p>'}
+
+        <h4>Beneficios recibidos</h4>
+        ${renderBenefitLogs(data.benefits ?? [])}
 
         <h4>Historial de acciones</h4>
         ${renderAudit(audit)}
@@ -1359,6 +1509,282 @@ import Layout from '../layouts/Layout.astro';
       );
     }
   });
+
+  // ------------------------------------------------------------ beneficios
+  // Las fechas son hora del SQL Server en texto ("2026-01-15T23:59"), igual
+  // que el valor de <input type="datetime-local">: no se convierten.
+  const PROMO_STATUS_LABEL: Record<PromoStatus, string> = {
+    programada: 'Programada', vigente: 'Vigente', terminada: 'Terminada', cancelada: 'Cancelada',
+  };
+  const PROMO_TYPE_LABEL: Record<string, string> = { welcome: 'Bienvenida', activity: 'Actividad' };
+  const promoForm = $('promoForm') as HTMLFormElement | null;
+  const defaultForm = $('bnfDefaultForm') as HTMLFormElement | null;
+  let promoItems: PromoView[] = [];
+  let editingPromo: PromoView | null = null;
+
+  /** "2026-01-15T23:59" -> "15/01/2026 23:59" (sin conversión de zona). */
+  function fmtServer(text: string | null) {
+    if (!text) return '-';
+    const [date, time] = text.split('T');
+    const [y, m, d] = date.split('-');
+    return `${d}/${m}/${y} ${time}`;
+  }
+
+  function benefitText(s: BenefitSourceView, type: 'welcome' | 'activity' = 'welcome') {
+    const parts: string[] = [];
+    if (s.vipEnabled) {
+      if (type === 'activity') parts.push(`VIP +${s.vipDays} días`);
+      else if (s.vipMode === 'days') parts.push(`VIP ${s.vipDays} días`);
+      else parts.push(`VIP hasta ${fmtServer(s.vipUntil)}`);
+    }
+    if (s.bonusPoints > 0) parts.push(`+${fmtNum(s.bonusPoints)} puntos por personaje`);
+    return parts.length ? parts.join(' · ') : 'Nada';
+  }
+
+  const field = <T extends HTMLElement = HTMLInputElement>(form: HTMLFormElement, name: string) =>
+    form.querySelector<T>(`[name="${name}"]`)!;
+
+  /** Muestra/oculta campos de VIP según el checkbox, el modo y el tipo de promo. */
+  function syncBenefitForm(form: HTMLFormElement) {
+    const typeSelect = form.querySelector<HTMLSelectElement>('[name="type"]');
+    const activity = typeSelect?.value === 'activity';
+    if (activity) {
+      field(form, 'vipEnabled').checked = true;
+      field<HTMLSelectElement>(form, 'vipMode').value = 'days';
+      field(form, 'bonusPoints').value = '0';
+    }
+    form.querySelectorAll<HTMLElement>('[data-welcome-only]').forEach((el) => { el.hidden = activity; });
+    const vipOn = field(form, 'vipEnabled').checked;
+    const mode = field<HTMLSelectElement>(form, 'vipMode').value;
+    form.querySelectorAll<HTMLElement>('[data-vip-fields]').forEach((el) => { el.hidden = !vipOn; });
+    form.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => { el.hidden = el.dataset.mode !== mode; });
+    const hint = form.querySelector<HTMLElement>('#promoTypeHint');
+    if (hint) {
+      hint.textContent = activity
+        ? 'Se otorga la primera vez que la cuenta entra al juego durante la promo (una vez por cuenta). Los días se suman al VIP que tenga, sin descontar el pago.'
+        : 'Aplica a cuentas que se registren y personajes que se creen durante la promo. Reemplaza a la bienvenida fija.';
+    }
+  }
+
+  function fillBenefitForm(form: HTMLFormElement, s: BenefitSourceView) {
+    field(form, 'vipEnabled').checked = s.vipEnabled;
+    field<HTMLSelectElement>(form, 'vipMode').value = s.vipMode;
+    field(form, 'vipDays').value = s.vipDays ? String(s.vipDays) : '';
+    field(form, 'vipUntil').value = s.vipUntil ?? '';
+    field(form, 'bonusPoints').value = String(s.bonusPoints);
+    syncBenefitForm(form);
+  }
+
+  function readBenefitForm(form: HTMLFormElement): BenefitSourceView {
+    const vipEnabled = field(form, 'vipEnabled').checked;
+    const vipMode = field<HTMLSelectElement>(form, 'vipMode').value as 'days' | 'until';
+    const days = field(form, 'vipDays').value.trim();
+    return {
+      vipEnabled,
+      vipMode,
+      vipDays: vipEnabled && vipMode === 'days' && days ? Number(days) : null,
+      vipUntil: vipEnabled && vipMode === 'until' ? field(form, 'vipUntil').value || null : null,
+      bonusPoints: Number(field(form, 'bonusPoints').value || 0),
+    };
+  }
+
+  function renderCurrent(data: BenefitsOverview) {
+    const box = $('bnfCurrent');
+    if (!box) return;
+    const welcome = data.current.welcome
+      ? `Promo "${esc(data.current.welcome.name)}" (hasta ${esc(fmtServer(data.current.welcome.endsAt))}) — ${esc(benefitText(data.current.welcome))}`
+      : `Bienvenida fija — ${esc(benefitText(data.defaults))}`;
+    const activity = data.current.activity
+      ? `Promo "${esc(data.current.activity.name)}" (hasta ${esc(fmtServer(data.current.activity.endsAt))}) — ${esc(benefitText(data.current.activity, 'activity'))} · ${fmtNum(data.current.activity.grantedAccounts)} cuentas`
+      : 'Ninguna';
+    box.innerHTML = `
+      <dl class="bnf-now">
+        <dt>Ahora rige — bienvenida</dt><dd>${welcome}</dd>
+        <dt>Ahora rige — actividad</dt><dd>${activity}</dd>
+      </dl>`;
+  }
+
+  function renderPromos() {
+    const list = $('promoList');
+    if (!list) return;
+    list.innerHTML = promoItems.length ? `
+      <div class="table-scroll">
+        <table class="adm-table">
+          <thead><tr><th>Estado</th><th>Tipo</th><th>Nombre</th><th>Desde</th><th>Hasta</th><th>Beneficio</th><th>Cuentas</th><th></th></tr></thead>
+          <tbody>
+            ${promoItems.map((p) => `
+              <tr data-promo-id="${p.id}">
+                <td><span class="badge-status st-${p.status}">${esc(PROMO_STATUS_LABEL[p.status])}</span></td>
+                <td>${esc(PROMO_TYPE_LABEL[p.type] ?? p.type)}</td>
+                <td class="wrap"><strong>${esc(p.name)}</strong></td>
+                <td>${esc(fmtServer(p.startsAt))}</td>
+                <td>${esc(fmtServer(p.endsAt))}</td>
+                <td class="wrap">${esc(benefitText(p, p.type))}</td>
+                <td>${fmtNum(p.grantedAccounts)}</td>
+                <td><div class="row-actions">
+                  ${p.status === 'programada' || p.status === 'vigente' ? '<button type="button" class="btn btn-ghost adm-small" data-promo-act="edit">Editar</button>' : ''}
+                  ${p.status === 'programada' ? '<button type="button" class="btn btn-danger adm-small" data-promo-act="delete">Borrar</button>' : ''}
+                  ${p.status === 'vigente' ? '<button type="button" class="btn btn-danger adm-small" data-promo-act="cancel">Cancelar</button>' : ''}
+                </div></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : '<p class="result-empty">No hay promos cargadas. Creá una con "+ Nueva promo".</p>';
+  }
+
+  async function loadBenefits() {
+    const list = $('promoList');
+    if (list) list.innerHTML = '<p class="result-empty">Cargando...</p>';
+    try {
+      const data = await api<BenefitsOverview>('benefits');
+      $('bnfServerNow')!.textContent = fmtServer(data.serverNow);
+      promoItems = data.promotions;
+      renderCurrent(data);
+      renderPromos();
+      if (defaultForm) fillBenefitForm(defaultForm, data.defaults);
+    } catch (error) {
+      if (list) list.innerHTML = '';
+      setFlash(error instanceof Error ? error.message : 'Error', 'error');
+    }
+  }
+
+  function openPromoForm(promo: PromoView | null) {
+    if (!promoForm) return;
+    editingPromo = promo;
+    $('promoFormTitle')!.textContent = promo ? `Editar promo "${promo.name}"` : 'Nueva promo';
+    field<HTMLSelectElement>(promoForm, 'type').value = promo?.type ?? 'welcome';
+    field(promoForm, 'name').value = promo?.name ?? '';
+    field(promoForm, 'startsAt').value = promo?.startsAt ?? '';
+    field(promoForm, 'endsAt').value = promo?.endsAt ?? '';
+    fillBenefitForm(promoForm, promo ?? { vipEnabled: true, vipMode: 'days', vipDays: 3, vipUntil: null, bonusPoints: 0 });
+    // Una promo que ya empezó solo permite cambiar el nombre y la fecha de fin
+    const locked = promo?.status === 'vigente';
+    promoForm.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select').forEach((el) => {
+      el.disabled = locked && el.name !== 'name' && el.name !== 'endsAt';
+    });
+    $('promoFormError')!.textContent = locked ? 'La promo ya empezó: solo se puede cambiar el nombre y la fecha de fin.' : '';
+    promoForm.hidden = false;
+    field(promoForm, 'name').focus();
+    promoForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closePromoForm() {
+    if (promoForm) promoForm.hidden = true;
+    editingPromo = null;
+  }
+
+  promoForm?.addEventListener('change', () => syncBenefitForm(promoForm));
+  defaultForm?.addEventListener('change', () => syncBenefitForm(defaultForm));
+  $('newPromo')?.addEventListener('click', () => openPromoForm(null));
+  $('promoCancel')?.addEventListener('click', closePromoForm);
+  $('refreshBenefits')?.addEventListener('click', loadBenefits);
+
+  promoForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = $('promoFormError')!;
+    const name = field(promoForm, 'name').value.trim();
+    const startsAt = field(promoForm, 'startsAt').value;
+    const endsAt = field(promoForm, 'endsAt').value;
+    if (!name) { errorBox.textContent = 'Poné un nombre para la promo.'; return; }
+    if (!startsAt || !endsAt) { errorBox.textContent = 'Completá las fechas de inicio y fin.'; return; }
+
+    const body = {
+      ...readBenefitForm(promoForm),
+      type: field<HTMLSelectElement>(promoForm, 'type').value,
+      name,
+      startsAt,
+      endsAt,
+    };
+    const save = $('promoSave') as HTMLButtonElement;
+    save.disabled = true;
+    errorBox.textContent = '';
+    try {
+      const result = editingPromo
+        ? await api<{ message: string }>(`promotions/${editingPromo.id}`, { method: 'PUT', body })
+        : await api<{ message: string }>('promotions', { method: 'POST', body });
+      closePromoForm();
+      setFlash(result.message, 'success');
+      await loadBenefits();
+    } catch (error) {
+      errorBox.textContent = error instanceof Error ? error.message : 'No se pudo guardar';
+    } finally {
+      save.disabled = false;
+    }
+  });
+
+  defaultForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = $('bnfDefaultError')!;
+    const save = $('bnfDefaultSave') as HTMLButtonElement;
+    save.disabled = true;
+    errorBox.textContent = '';
+    try {
+      const result = await api<{ message: string }>('benefits/default', { method: 'PUT', body: readBenefitForm(defaultForm) });
+      setFlash(result.message, 'success');
+      await loadBenefits();
+    } catch (error) {
+      errorBox.textContent = error instanceof Error ? error.message : 'No se pudo guardar';
+    } finally {
+      save.disabled = false;
+    }
+  });
+
+  $('promoList')?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-promo-act]');
+    if (!button) return;
+    const id = Number(button.closest<HTMLElement>('[data-promo-id]')?.dataset.promoId);
+    const promo = promoItems.find((p) => p.id === id);
+    if (!promo) return;
+
+    if (button.dataset.promoAct === 'edit') {
+      openPromoForm(promo);
+    } else if (button.dataset.promoAct === 'delete') {
+      askConfirm(
+        { title: 'Borrar promo', message: `Se borrará la promo "${promo.name}" (todavía no empezó).`, reasonRequired: false, confirmLabel: 'Borrar', danger: true, hideReason: true },
+        async () => {
+          const result = await api<{ message: string }>(`promotions/${id}`, { method: 'DELETE' });
+          if (editingPromo?.id === id) closePromoForm();
+          setFlash(result.message, 'success');
+          await loadBenefits();
+        },
+      );
+    } else if (button.dataset.promoAct === 'cancel') {
+      askConfirm(
+        { title: 'Cancelar promo', message: `La promo "${promo.name}" deja de aplicar ahora. Lo que ya se otorgó (VIP y puntos) se mantiene.`, reasonRequired: false, confirmLabel: 'Cancelar promo', danger: true, hideReason: true },
+        async () => {
+          const result = await api<{ message: string }>(`promotions/${id}/cancel`, { method: 'POST' });
+          if (editingPromo?.id === id) closePromoForm();
+          setFlash(result.message, 'success');
+          await loadBenefits();
+        },
+      );
+    }
+  });
+
+  const BENEFIT_KIND_LABEL: Record<BenefitLog['kind'], string> = {
+    welcome: 'VIP de bienvenida', character: 'Puntos de personaje nuevo', activity: 'VIP por actividad',
+  };
+
+  function renderBenefitLogs(logs: BenefitLog[]) {
+    if (!logs.length) return '<p class="result-empty">Sin beneficios recibidos.</p>';
+    return `
+      <div class="table-scroll">
+        <table class="adm-table">
+          <thead><tr><th>Fecha <small>(servidor)</small></th><th>Beneficio</th><th>Origen</th><th>Detalle</th></tr></thead>
+          <tbody>
+            ${logs.map((l) => `
+              <tr>
+                <td>${esc(fmtServer(l.createdAt))}</td>
+                <td>${esc(BENEFIT_KIND_LABEL[l.kind] ?? l.kind)}</td>
+                <td>${l.promotionId === null ? 'Bienvenida fija' : `Promo "${esc(l.promotionName ?? `#${l.promotionId}`)}"`}</td>
+                <td class="wrap">${l.kind === 'character'
+                  ? `+${fmtNum(l.bonusPoints ?? 0)} puntos a ${esc(l.characterName ?? '-')}`
+                  : `${l.vipDays ?? '-'} días · ${l.vipExpiresBefore ? `vencía ${esc(fmtServer(l.vipExpiresBefore))} → ` : ''}vence ${esc(fmtServer(l.vipExpiresAfter))}`}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
 
   // ------------------------------------------------------------------ init
   getSession().then((session) => {
