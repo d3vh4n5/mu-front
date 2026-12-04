@@ -27,6 +27,6 @@ pnpm-debug.log*
 .idea/
 
 # cliente 3D compilado (scripts/build-client3d.mjs)
-public/jugar/
+public/play/
 src/generated/
 .client3d/

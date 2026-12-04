@@ -1,20 +1,20 @@
 // Compila el cliente 3D (repo mu-client-3d) dentro del front, antes de `astro build`:
-//   - JS/CSS y config.json → public/jugar/
-//   - index.html           → src/generated/jugar.html (lo entrega src/pages/jugar solo a admins)
+//   - JS/CSS y config.json → public/play/
+//   - index.html           → src/generated/play.html (lo entrega src/pages/play solo a admins)
 //
 // De dónde sale el código:
 //   - CLIENT3D_REPO (ej. d3vh4n5/mu-client-3d) + GH_TOKEN de solo lectura: lo clona (Vercel).
 //     CLIENT3D_REF elige rama o tag (default main).
 //   - Si no, usa la carpeta hermana ../client-3d (local, con sus dependencias instaladas).
-//   - CLIENT3D_SKIP=1 no compila nada (/jugar responde 503).
+//   - CLIENT3D_SKIP=1 no compila nada (/play responde 503).
 // CLIENT3D_API y CLIENT3D_SERIAL pasan tal cual al build del cliente (ver su README).
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
-const out = resolve(root, 'public/jugar');
-const html = resolve(root, 'src/generated/jugar.html');
+const out = resolve(root, 'public/play');
+const html = resolve(root, 'src/generated/play.html');
 
 if (process.env.CLIENT3D_SKIP === '1') {
   console.log('[client3d] CLIENT3D_SKIP=1: no se compila el cliente 3D');
@@ -57,7 +57,7 @@ if (repo) {
   console.error('[client3d] en Vercel hay que definir CLIENT3D_REPO y GH_TOKEN (o CLIENT3D_SKIP=1)');
   process.exit(1);
 } else {
-  console.warn('[client3d] no está ../client-3d ni CLIENT3D_REPO: /jugar va a responder 503');
+  console.warn('[client3d] no está ../client-3d ni CLIENT3D_REPO: /play va a responder 503');
   process.exit(0);
 }
 

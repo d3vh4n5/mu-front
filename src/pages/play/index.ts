@@ -8,10 +8,10 @@ export const runtime = 'nodejs';
  * Cliente 3D en el navegador (beta, solo admins).
  *
  * El build del cliente (repo mu-client-3d, `scripts/build-client3d.mjs`) deja los JS y config.json en
- * public/jugar/ y el index.html en src/generated/jugar.html, que solo se entrega acá, después de validar
+ * public/play/ y el index.html en src/generated/play.html, que solo se entrega acá, después de validar
  * la sesión. Para abrirlo a todos los jugadores: sacar el chequeo de admin y el `admin: true` del Header.
  */
-const pages = import.meta.glob<string>('../../generated/jugar.html', {
+const pages = import.meta.glob<string>('../../generated/play.html', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -37,7 +37,7 @@ export const GET: APIRoute = async ({ cookies, redirect }) => {
 
   if (!page) return new Response('El cliente 3D no está compilado en este deploy', { status: 503, headers });
 
-  // La página se pide como /jugar o /jugar/: <base> hace que ./assets y config.json resuelvan siempre a /jugar/.
-  const html = page.replace(/<head>/i, '<head>\n    <base href="/jugar/" />');
+  // La página se pide como /play o /play/: <base> hace que ./assets y config.json resuelvan siempre a /play/.
+  const html = page.replace(/<head>/i, '<head>\n    <base href="/play/" />');
   return new Response(html, { headers });
 };

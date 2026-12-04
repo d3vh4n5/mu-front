@@ -45,10 +45,10 @@ All commands are run from the root of the project, from a terminal:
 
 Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
 
-## Cliente 3D (`/jugar`, beta solo admins)
+## Cliente 3D (`/play`, beta solo admins)
 
 `npm run build` compila primero el cliente 3D (`scripts/build-client3d.mjs`): los JS y `config.json` van a
-`public/jugar/` y el `index.html` a `src/generated/jugar.html`, que `src/pages/jugar/index.ts` entrega solo a admins.
+`public/play/` y el `index.html` a `src/generated/play.html`, que `src/pages/play/index.ts` entrega solo a admins.
 En local usa la carpeta hermana `../client-3d`; `npm run build:site` compila solo el sitio.
 
 Variables en Vercel: `CLIENT3D_REPO=d3vh4n5/mu-client-3d`, `GH_TOKEN` (token de solo lectura a ese repo),
