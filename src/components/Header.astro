@@ -28,6 +28,8 @@ const pages = [
     { path: "/vip", name: "VIP" },
     { path: "/terms", name: "Términos" },
     { path: "/admin", name: "Admin", admin: true },
+    // Cliente 3D en el navegador: beta solo para admins (ver src/pages/play/index.ts)
+    { path: "/play", name: "Jugar (beta)", admin: true, newTab: true },
 ]
 
 // Página actual: exacta para el inicio, por prefijo para el resto (p. ej. /news/12, /help/skills)
@@ -46,7 +48,7 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
             <ul class="nav-links">
                 {pages.map((page) => (
                     <li class:list={[{ 'js-admin': page.admin }]} hidden={page.admin}>
-                        <a href={page.path} aria-current={isCurrent(page.path) ? 'page' : undefined}>{page.name}</a>
+                        <a href={page.path} aria-current={isCurrent(page.path) ? 'page' : undefined} target={page.newTab ? '_blank' : undefined}>{page.name}</a>
                     </li>
                 ))}
                 <li class="js-logout" hidden><button type="button" class="logout-btn">Cerrar sesión</button></li>
@@ -86,7 +88,7 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
         <ul class="drawer-links">
             {pages.map((page) => (
                 <li class:list={[{ 'js-admin': page.admin }]} hidden={page.admin}>
-                    <a href={page.path} aria-current={isCurrent(page.path) ? 'page' : undefined}>{page.name}</a>
+                    <a href={page.path} aria-current={isCurrent(page.path) ? 'page' : undefined} target={page.newTab ? '_blank' : undefined}>{page.name}</a>
                 </li>
             ))}
         </ul>

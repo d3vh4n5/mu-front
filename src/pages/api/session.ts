@@ -1,27 +1,15 @@
 import type { APIRoute } from 'astro';
-import { apiKey, apiUrl } from './config/config';
-import { clearSessionCookie, getSessionToken, json } from '../../lib/server/session';
+import { fetchSession, json } from '../../lib/server/session';
 
 export const prerender = false;
 export const runtime = 'nodejs';
 
 /** Devuelve el usuario de la sesión actual (validando el token contra la API). */
 export const GET: APIRoute = async ({ cookies }) => {
-  const token = getSessionToken(cookies);
-  if (!token) return json({ authenticated: false });
-
   try {
-    const response = await fetch(`${apiUrl}/api/v2/auth/me`, {
-      cache: 'no-store',
-      headers: { 'x-api-key': apiKey, Authorization: `Bearer ${token}` },
-    });
+    const payload = await fetchSession(cookies);
+    if (!payload) return json({ authenticated: false });
 
-    if (!response.ok) {
-      if (response.status === 401) clearSessionCookie(cookies);
-      return json({ authenticated: false });
-    }
-
-    const payload = await response.json();
     return json({
       authenticated: true,
       user: {
