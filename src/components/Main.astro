@@ -6,16 +6,24 @@ import LoginWidget from "./LoginWidget.astro";
 import PageHeading from "./PageHeading.astro";
 import { config } from "../constants/config";
 
+interface Props {
+	/** Columna derecha (jugadores online, login, ranking, eventos). Las páginas de
+	 * trabajo, como Mi cuenta, la ocultan para usar todo el ancho. */
+	sidebar?: boolean;
+}
+
+const { sidebar = true } = Astro.props;
+
 // Con el banner completo en páginas internas, el título va al inicio del contenedor
 const heading = config.pages.hero === 'completo' ? Astro.locals.pageHeading : undefined;
 ---
 
-<main id="container" class="bg-blur">
+<main id="container" class:list={['bg-blur', { 'no-sidebar': !sidebar }]}>
 	<section class="mid">
 		{heading && <PageHeading eyebrow={heading.eyebrow} title={heading.title} lead={heading.lead} />}
 		<slot></slot>
 	</section>
-	<section class="right">
+	{sidebar && <section class="right">
 		<div class="right-container">
 
 			<OnlinePlayers/>
@@ -23,7 +31,7 @@ const heading = config.pages.hero === 'completo' ? Astro.locals.pageHeading : un
 			<RankTable/>
 			<EventBanners />
 		</div>
-	</section>
+	</section>}
 </main>
 <style>
 	main{
@@ -61,6 +69,11 @@ const heading = config.pages.hero === 'completo' ? Astro.locals.pageHeading : un
 
 	.right{
 		flex: 2;
+	}
+
+	/* Sin columna derecha: el contenido ocupa todo el ancho */
+	.no-sidebar .mid {
+		flex: 1;
 	}
 
 	.right-container{

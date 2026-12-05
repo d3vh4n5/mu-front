@@ -15,7 +15,7 @@ const commands = [
 ---
 
 <Layout title="Mi cuenta" noindex>
-  <Main>
+  <Main sidebar={false}>
     <div class="container">
 
       <div id="accountLoading" class="loading" role="status">Cargando tu cuenta...</div>
@@ -23,32 +23,53 @@ const commands = [
       <div id="accountContent" hidden>
         <PageHeading eyebrow="Área privada" title="Mi cuenta" />
 
-        <section class="panel account-summary" aria-labelledby="welcome">
-          <h2 id="welcome">Hola</h2>
-          <dl class="summary-grid">
-            <div><dt>Usuario</dt><dd id="accUser">-</dd></div>
-            <div><dt>Correo</dt><dd id="accEmail">-</dd></div>
-            <div><dt>Nivel de cuenta</dt><dd><span id="accLevel" class="badge">FREE</span> <small id="accExpires"></small></dd></div>
-            <div><dt>Estado</dt><dd><span id="accStatus" class="status">-</span></dd></div>
-          </dl>
+        <section class="panel account-hero" aria-labelledby="welcome">
+          <div class="hero-id">
+            <div id="accAvatar" class="avatar" aria-hidden="true">?</div>
+            <div class="hero-names">
+              <h2 id="welcome">Hola</h2>
+              <p class="hero-sub">
+                <span>Usuario <strong id="accUser">-</strong></span>
+                <span id="accEmail">-</span>
+              </p>
+            </div>
+          </div>
+          <div class="hero-meta">
+            <div class="meta-item">
+              <span class="meta-label">Cuenta</span>
+              <span><span id="accLevel" class="badge">FREE</span> <small id="accExpires"></small></span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Juego</span>
+              <span id="accStatus" class="status">-</span>
+            </div>
+            <a id="vipCta" class="btn vip-cta" href="/vip#precios">Hacete VIP</a>
+          </div>
           <p id="onlineWarning" class="warning" hidden>
             Tu cuenta está conectada al juego. Desconectate para poder gestionar tus personajes desde la web.
           </p>
-          <p id="rulesInfo" class="rules"></p>
         </section>
 
-        <section aria-labelledby="charactersTitle">
-          <div class="section-title">
-            <h2 id="charactersTitle">Mis personajes</h2>
+        <div class="account-tabs" role="tablist" aria-label="Secciones de tu cuenta">
+          <button type="button" role="tab" class="account-tab" id="tab-personajes" data-tab="personajes" aria-controls="personajes" aria-selected="true">
+            Personajes <span id="charCount" class="tab-count"></span>
+          </button>
+          <button type="button" role="tab" class="account-tab" id="tab-pagos" data-tab="pagos" aria-controls="pagos" aria-selected="false" tabindex="-1">Mis pagos</button>
+          <button type="button" role="tab" class="account-tab" id="tab-ayuda" data-tab="ayuda" aria-controls="ayuda" aria-selected="false" tabindex="-1">Ayuda y soporte</button>
+        </div>
+
+        <section id="personajes" class="tab-panel" role="tabpanel" aria-labelledby="tab-personajes" data-panel="personajes">
+          <div class="panel-bar">
+            <div id="rulesInfo" class="rules" aria-label="Reglas de reset"></div>
             <button type="button" id="refreshAccount" class="link-button">Actualizar</button>
           </div>
           <p id="globalMessage" class="message" role="status" aria-live="polite"></p>
           <div id="characters" class="characters"></div>
         </section>
 
-        <section id="pagos" class="panel" aria-labelledby="paymentsTitle">
-          <div class="section-title">
-            <h2 id="paymentsTitle">Mis pagos</h2>
+        <section id="pagos" class="tab-panel panel" role="tabpanel" aria-labelledby="tab-pagos" data-panel="pagos" hidden>
+          <div class="panel-bar">
+            <h2>Mis pagos</h2>
             <button type="button" id="refreshPayments" class="link-button">Actualizar</button>
           </div>
           <p id="paymentsMessage" class="message" role="status" aria-live="polite"></p>
@@ -61,35 +82,37 @@ const commands = [
           </p>
         </section>
 
-        <details class="panel commands">
-          <summary>Comandos dentro del juego</summary>
-          <p class="note">Si estás conectado, puedes hacer lo mismo desde el chat del juego:</p>
-          <div class="command-list">
-            {commands.map(([command, description]) => (
-              <div><code>{command}</code><span>{description}</span></div>
-            ))}
+        <section id="ayuda" class="tab-panel help-grid" role="tabpanel" aria-labelledby="tab-ayuda" data-panel="ayuda" hidden>
+          <div class="panel">
+            <h2>Comandos dentro del juego</h2>
+            <p class="note">Si estás conectado, podés hacer lo mismo desde el chat del juego:</p>
+            <div class="command-list">
+              {commands.map(([command, description]) => (
+                <div><code>{command}</code><span>{description}</span></div>
+              ))}
+            </div>
+            <a class="link" href="/help">Ver todos los comandos</a>
           </div>
-          <a class="link" href="/help">Ver todos los comandos</a>
-        </details>
 
-        <section class="panel" aria-labelledby="supportTitle">
-          <h2 id="supportTitle">Enviar un ticket</h2>
-          <p>¿Encontraste un problema o necesitas ayuda? Envía un mensaje al equipo de desarrollo.</p>
-          <form id="supportForm" class="stack-form">
-            <label for="supportSubject">Asunto</label>
-            <input id="supportSubject" name="subject" type="text" placeholder="Ej: No puedo entrar al servidor" required>
-            <label for="supportMessage">Mensaje</label>
-            <textarea id="supportMessage" name="message" rows="5" placeholder="Contanos qué ocurrió..." required></textarea>
-            <button type="submit" class="btn">Preparar ticket</button>
-          </form>
-          <p class="support-note">Se abrirá tu aplicación de correo con el ticket listo para enviar.</p>
+          <div class="panel">
+            <h2 id="supportTitle">Enviar un ticket</h2>
+            <p>¿Encontraste un problema o necesitás ayuda? Mandale un mensaje al staff.</p>
+            <form id="supportForm" class="stack-form">
+              <label for="supportSubject">Asunto</label>
+              <input id="supportSubject" name="subject" type="text" placeholder="Ej: No puedo entrar al servidor" required>
+              <label for="supportMessage">Mensaje</label>
+              <textarea id="supportMessage" name="message" rows="5" placeholder="Contanos qué pasó..." required></textarea>
+              <button type="submit" class="btn">Preparar ticket</button>
+            </form>
+            <p class="support-note">Se abre tu aplicación de correo con el ticket listo para enviar.</p>
+          </div>
         </section>
       </div>
 
       <div id="loginRequired" class="login-required" hidden>
         <PageHeading title="Sesión requerida" />
-        <p>Ingresa con tu cuenta para gestionar tus personajes.</p>
-        <a class="btn" href="/">Volver al inicio</a>
+        <p>Ingresá con tu cuenta para gestionar tus personajes y ver tus pagos.</p>
+        <a class="btn" href="/#login">Ingresar</a>
       </div>
     </div>
   </Main>
@@ -100,7 +123,6 @@ const commands = [
   [hidden] { display: none !important; }
 
   h2 { margin: 0 0 12px; color: var(--color-danger); font-size: 16px; }
-  section, details { margin-top: 22px; }
 
   .loading, .login-required { margin: 40px 0; text-align: center; }
   .login-required p { margin-bottom: 18px; }
@@ -115,15 +137,34 @@ const commands = [
     box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
   }
 
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 10px 16px;
-    margin: 0;
+  /* --- Cabecera de la cuenta --- */
+  .account-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-top: 16px;
   }
-  .summary-grid dt { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7; }
-  .summary-grid dd { margin: 3px 0 0; font-size: 13px; overflow-wrap: anywhere; }
-  .summary-grid small { opacity: 0.75; }
+  .hero-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .avatar {
+    flex: 0 0 auto;
+    display: grid; place-items: center;
+    width: 56px; height: 56px; border-radius: 50%;
+    border: 2px solid var(--color-danger);
+    background: radial-gradient(circle at 30% 30%, rgba(207, 178, 121, 0.35), rgba(60, 12, 4, 0.9));
+    color: #fff; font-size: 24px; font-weight: 800; text-transform: uppercase;
+    box-shadow: 0 0 18px color-mix(in srgb, var(--color-danger) 35%, transparent);
+  }
+  .hero-names { min-width: 0; }
+  .hero-names h2 { margin: 0 0 4px; font-size: 20px; overflow-wrap: anywhere; }
+  .hero-sub { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: 12px; opacity: 0.85; overflow-wrap: anywhere; }
+
+  .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+  .meta-item { display: grid; gap: 4px; font-size: 13px; }
+  .meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7; }
+  .meta-item small { opacity: 0.75; }
+  .vip-cta { font-size: 12px; white-space: nowrap; }
 
   .badge {
     display: inline-block;
@@ -140,38 +181,80 @@ const commands = [
   .status.offline { opacity: 0.8; }
 
   .warning {
-    margin: 14px 0 0;
+    flex: 1 1 100%;
+    margin: 0;
     padding: 10px 12px;
     border-left: 3px solid var(--color-danger);
     background: rgba(255, 165, 0, 0.1);
     line-height: 1.5;
   }
-  .rules { margin: 12px 0 0; font-size: 11px; line-height: 1.6; opacity: 0.85; }
 
-  .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  /* --- Pestañas --- */
+  .account-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 20px 0 16px;
+    border-bottom: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
+    overflow-x: auto;
+  }
+  .account-tab {
+    flex: 0 0 auto;
+    padding: 10px 16px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    opacity: 0.7;
+  }
+  .account-tab:hover { opacity: 1; }
+  .account-tab[aria-selected="true"] { border-bottom-color: var(--color-danger); color: var(--color-danger); opacity: 1; }
+  .tab-count {
+    display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 6px; border-radius: 9px;
+    background: color-mix(in srgb, var(--fg) 15%, transparent); font-size: 11px; text-align: center;
+  }
+  .tab-count:empty { display: none; }
+
+  .panel-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+  .panel-bar h2 { margin: 0; }
   .link-button {
     border: 0; padding: 0; background: none; color: var(--fg);
     font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer;
   }
 
-  .message { min-height: 0; margin: 8px 0; line-height: 1.5; }
+  .rules { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; }
+  .rules :global(span) {
+    padding: 3px 8px; border-radius: 3px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+  }
+  .rules :global(strong) { color: var(--color-danger); }
+
+  .message { min-height: 0; margin: 0 0 12px; line-height: 1.5; }
   .message:empty { display: none; }
 
-  .characters { display: grid; gap: 12px; }
+  .characters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 14px;
+    align-items: start;
+  }
 
   .empty { padding: 20px; text-align: center; line-height: 1.6; }
 
-  .stack-form { display: grid; gap: 6px; max-width: 460px; }
+  .help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+
+  .stack-form { display: grid; gap: 6px; }
   .stack-form label { margin: 8px 0 0; }
   .stack-form textarea { resize: vertical; }
-  .stack-form small { font-size: 10px; opacity: 0.75; line-height: 1.4; }
   .stack-form .btn { justify-self: start; margin-top: 8px; cursor: pointer; }
 
   .note-muted { margin: 0; opacity: 0.75; }
   .payments-help { margin: 12px 0 0; font-size: 11px; line-height: 1.6; opacity: 0.8; }
   #morePayments { margin-top: 8px; }
 
-  .commands summary { cursor: pointer; color: var(--color-danger); font-weight: 700; font-size: 14px; }
   .note { border-left: 3px solid var(--color-danger); padding-left: 12px; line-height: 1.6; }
   .command-list { display: grid; gap: 6px; margin: 12px 0; }
   .command-list div {
@@ -182,8 +265,15 @@ const commands = [
   .link { color: var(--fg); }
   .support-note { font-size: 11px; opacity: 0.8; }
 
+  @media (max-width: 600px) {
+    .account-hero { flex-direction: column; align-items: stretch; }
+    .hero-meta { justify-content: space-between; }
+    .vip-cta { flex: 1 1 100%; text-align: center; }
+  }
+
   @media (max-width: 480px) {
     .panel { padding: 12px; }
+    .avatar { width: 46px; height: 46px; font-size: 20px; }
     .command-list div { flex-direction: column; gap: 3px; }
     .stack-form .btn { justify-self: stretch; text-align: center; }
   }
@@ -380,6 +470,8 @@ const commands = [
     if (welcome) welcome.textContent = `Hola, ${account.name || account.username}`;
     const user = $('accUser');
     if (user) user.textContent = account.username;
+    const avatar = $('accAvatar');
+    if (avatar) avatar.textContent = (account.name || account.username).trim().charAt(0) || '?';
     const email = $('accEmail');
     if (email) email.textContent = account.email || '-';
 
@@ -390,10 +482,13 @@ const commands = [
     }
     const expires = $('accExpires');
     if (expires) {
+      // Hora del servidor serializada como UTC: se muestra en UTC para no correr el día
       expires.textContent = account.vipExpiresAt
-        ? `vence el ${new Date(account.vipExpiresAt).toLocaleDateString('es-AR')}`
+        ? `hasta el ${new Date(account.vipExpiresAt).toLocaleDateString('es-AR', { timeZone: 'UTC' })}`
         : '';
     }
+    const vipCta = $('vipCta');
+    if (vipCta) vipCta.textContent = account.accountLevel > 0 ? 'Extender VIP' : 'Hacete VIP';
 
     const status = $('accStatus');
     if (status) {
@@ -404,9 +499,14 @@ const commands = [
 
     const rulesInfo = $('rulesInfo');
     if (rulesInfo) {
-      rulesInfo.textContent =
-        `Reset: nivel ${rules.resetLevel} · ${fmt(rules.resetMoney)} zen · ${fmt(rules.resetPoint)} puntos por reset · máximo ${rules.resetLimit} resets. ` +
-        `Limpiar PK: ${fmt(rules.pkClearMoney)} zen.`;
+      const chip = (label: string, value: string) => `<span>${esc(label)} <strong>${esc(value)}</strong></span>`;
+      rulesInfo.innerHTML = [
+        chip('Reset en nivel', String(rules.resetLevel)),
+        chip('Costo', `${fmt(rules.resetMoney)} zen`),
+        chip('Puntos por reset', fmt(rules.resetPoint)),
+        chip('Máximo', `${rules.resetLimit} resets`),
+        chip('Limpiar PK', `${fmt(rules.pkClearMoney)} zen`),
+      ].join('');
     }
   }
 
@@ -472,6 +572,8 @@ const commands = [
   function render() {
     if (!state || !charactersEl) return;
     renderSummary(state);
+    const count = $('charCount');
+    if (count) count.textContent = state.characters.length ? String(state.characters.length) : '';
     charactersEl.innerHTML = state.characters.length
       ? state.characters.map((c) => renderCharacter(c, state!)).join('')
       : '<div class="panel empty">Todavía no tienes personajes. Entra al juego y crea el primero.</div>';
@@ -623,6 +725,44 @@ const commands = [
   }
 
   $('refreshPayments')?.addEventListener('click', () => loadPayments());
+
+  // ------------------------------------------------------------ pestañas
+  // El hash elige la pestaña (#pagos lo usan los mails y la página de pago)
+  const TABS = ['personajes', 'pagos', 'ayuda'];
+  let paymentsLoaded = false;
+
+  function showTab(name: string, updateHash = true) {
+    if (!TABS.includes(name)) name = 'personajes';
+    document.querySelectorAll<HTMLButtonElement>('.account-tab').forEach((tab) => {
+      const active = tab.dataset.tab === name;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    });
+    document.querySelectorAll<HTMLElement>('.tab-panel').forEach((panel) => {
+      panel.toggleAttribute('hidden', panel.dataset.panel !== name);
+    });
+    if (updateHash) history.replaceState(null, '', name === 'personajes' ? location.pathname : `#${name}`);
+    if (name === 'pagos' && !paymentsLoaded) {
+      paymentsLoaded = true;
+      loadPayments();
+    }
+  }
+
+  const tabList = document.querySelector<HTMLElement>('.account-tabs');
+  tabList?.addEventListener('click', (event) => {
+    const tab = (event.target as HTMLElement).closest<HTMLButtonElement>('.account-tab');
+    if (tab) showTab(tab.dataset.tab!);
+  });
+  // Flechas izquierda/derecha entre pestañas (patrón ARIA de tabs)
+  tabList?.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('.account-tab')];
+    const current = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+    const next = tabs[(current + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    showTab(next.dataset.tab!);
+    next.focus();
+  });
+  window.addEventListener('hashchange', () => showTab(location.hash.slice(1), false));
   moreButton?.addEventListener('click', () => loadPayments(true));
 
   $('refreshAccount')?.addEventListener('click', () => {
@@ -645,7 +785,7 @@ const commands = [
   getSession().then((session) => {
     if (session.authenticated) {
       loadAccount();
-      loadPayments();
+      showTab(location.hash.slice(1), false);
     } else showLoginRequired();
   });
 </script>
