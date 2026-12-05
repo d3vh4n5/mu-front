@@ -46,6 +46,21 @@ const commands = [
           <div id="characters" class="characters"></div>
         </section>
 
+        <section id="pagos" class="panel" aria-labelledby="paymentsTitle">
+          <div class="section-title">
+            <h2 id="paymentsTitle">Mis pagos</h2>
+            <button type="button" id="refreshPayments" class="link-button">Actualizar</button>
+          </div>
+          <p id="paymentsMessage" class="message" role="status" aria-live="polite"></p>
+          <div id="payments"><p class="note-muted">Cargando pagos...</p></div>
+          <button type="button" id="morePayments" class="link-button" hidden>Ver más</button>
+          <p class="payments-help">
+            Los pagos se actualizan solos al abrir esta sección. Si pagaste y después de unos minutos el VIP no aparece,
+            enviá un ticket con el N.º de operación: está en el comprobante y en el mail que te manda Mercado Pago.
+            Si estás conectado al juego, el VIP se aplica al volver a ingresar.
+          </p>
+        </section>
+
         <details class="panel commands">
           <summary>Comandos dentro del juego</summary>
           <p class="note">Si estás conectado, puedes hacer lo mismo desde el chat del juego:</p>
@@ -152,6 +167,10 @@ const commands = [
   .stack-form small { font-size: 10px; opacity: 0.75; line-height: 1.4; }
   .stack-form .btn { justify-self: start; margin-top: 8px; cursor: pointer; }
 
+  .note-muted { margin: 0; opacity: 0.75; }
+  .payments-help { margin: 12px 0 0; font-size: 11px; line-height: 1.6; opacity: 0.8; }
+  #morePayments { margin-top: 8px; }
+
   .commands summary { cursor: pointer; color: var(--color-danger); font-weight: 700; font-size: 14px; }
   .note { border-left: 3px solid var(--color-danger); padding-left: 12px; line-height: 1.6; }
   .command-list { display: grid; gap: 6px; margin: 12px 0; }
@@ -172,6 +191,24 @@ const commands = [
 
 <!-- Estilos de las tarjetas generadas por JS (sin scope de Astro) -->
 <style is:global>
+  .pay-table-wrap { overflow-x: auto; }
+  .pay-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .pay-table th, .pay-table td {
+    padding: 8px 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .pay-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7; }
+  .pay-status {
+    display: inline-block; padding: 1px 7px; border-radius: 10px;
+    font-size: 11px; font-weight: 700; border: 1px solid currentColor;
+  }
+  .pay-status.ok { color: var(--color-succes); }
+  .pay-status.warn { color: orange; }
+  .pay-status.bad { color: var(--color-error); }
+  .pay-status.muted { opacity: 0.6; }
+
   .char-card {
     padding: 14px;
     border: 1px solid color-mix(in srgb, var(--fg) 35%, transparent);
@@ -247,6 +284,15 @@ const commands = [
 <script>
   import { getSession } from '../lib/client/session';
   import { config } from '../constants/config';
+  import {
+    STATUS_LABELS,
+    deliveryText,
+    formatMoney,
+    formatServerDate,
+    methodLabel,
+    statusTone,
+    type Payment,
+  } from '../lib/client/payments';
 
   type Stats = { strength: number; dexterity: number; vitality: number; energy: number; leadership: number };
   type Character = {
@@ -528,6 +574,57 @@ const commands = [
     runAction(name, 'add-points', body);
   });
 
+  // ------------------------------------------------------------ pagos
+  const PAGE = 10;
+  const paymentsEl = $('payments');
+  const paymentsMessage = $('paymentsMessage');
+  const moreButton = $<HTMLButtonElement>('morePayments');
+  let payments: Payment[] = [];
+  let paymentsTotal = 0;
+
+  function renderPayments() {
+    if (!paymentsEl) return;
+    if (!payments.length) {
+      paymentsEl.innerHTML = '<p class="note-muted">Todavía no hiciste compras. Mirá los planes en <a class="link" href="/vip">VIP</a>.</p>';
+    } else {
+      const rows = payments
+        .map(
+          (p) => `<tr>
+            <td>${esc(formatServerDate(p.createdAt))}</td>
+            <td>VIP ${esc(p.days)} días</td>
+            <td>${esc(formatMoney(p.amount, p.currency))}</td>
+            <td><span class="pay-status ${statusTone(p.status)}">${esc(STATUS_LABELS[p.status] ?? p.status)}</span></td>
+            <td>${esc(methodLabel(p.paymentMethod))}</td>
+            <td>${esc(p.mpPaymentId ?? '-')}</td>
+            <td>${esc(deliveryText(p))}</td>
+          </tr>`,
+        )
+        .join('');
+      paymentsEl.innerHTML = `<div class="pay-table-wrap"><table class="pay-table">
+        <thead><tr><th>Fecha</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Medio</th><th>N.º operación MP</th><th>VIP</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`;
+    }
+    moreButton?.toggleAttribute('hidden', payments.length >= paymentsTotal);
+  }
+
+  async function loadPayments(append = false) {
+    try {
+      const offset = append ? payments.length : 0;
+      const data = await api<{ items: Payment[]; total: number }>(`/payments?limit=${PAGE}&offset=${offset}`);
+      payments = append ? [...payments, ...data.items] : data.items;
+      paymentsTotal = data.total;
+      setMessage(paymentsMessage, '');
+      renderPayments();
+    } catch (error) {
+      if (sessionExpired) return;
+      setMessage(paymentsMessage, error instanceof Error ? error.message : 'No se pudieron cargar los pagos', 'error');
+      if (paymentsEl && !payments.length) paymentsEl.innerHTML = '';
+    }
+  }
+
+  $('refreshPayments')?.addEventListener('click', () => loadPayments());
+  moreButton?.addEventListener('click', () => loadPayments(true));
+
   $('refreshAccount')?.addEventListener('click', () => {
     cardMessages.clear();
     setMessage(globalMessage, '');
@@ -546,7 +643,9 @@ const commands = [
   });
 
   getSession().then((session) => {
-    if (session.authenticated) loadAccount();
-    else showLoginRequired();
+    if (session.authenticated) {
+      loadAccount();
+      loadPayments();
+    } else showLoginRequired();
   });
 </script>

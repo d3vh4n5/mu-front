@@ -9,6 +9,8 @@ export const prerender = false;
 
 type VipCatalog = {
 	currency: string;
+	/** true: pago online con Mercado Pago (Checkout Pro). false: cobro por WhatsApp. */
+	checkout?: boolean;
 	contact: { whatsapp: string; whatsappUrl: string } | null;
 	plans: {
 		level: number;
@@ -42,6 +44,8 @@ if (token) {
 	}
 }
 
+const checkout = catalog?.checkout === true;
+
 const money = new Intl.NumberFormat('es-AR', {
 	style: 'currency',
 	currency: catalog?.currency ?? 'ARS',
@@ -49,7 +53,7 @@ const money = new Intl.NumberFormat('es-AR', {
 });
 
 function payLink(planName: string, days: number): string | null {
-	if (!catalog?.contact || !username) return null;
+	if (checkout || !catalog?.contact || !username) return null;
 	const text = `Hola! Quiero pagar con Mercado Pago el ${planName} por ${days} días para mi cuenta "${username}".`;
 	return `${catalog.contact.whatsappUrl}?text=${encodeURIComponent(text)}`;
 }
@@ -143,7 +147,11 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 					<div class="section-heading">
 						<p class="eyebrow">Precios</p>
 						<h2>Elegí cuántos días</h2>
-						<p>Pagás con Mercado Pago a través de nuestro WhatsApp. El VIP se activa en tu cuenta cuando se acredita el pago.</p>
+						{checkout ? (
+							<p>Pagás con Mercado Pago: tarjeta, débito o dinero en cuenta. El VIP se activa solo apenas se acredita el pago.</p>
+						) : (
+							<p>Pagás con Mercado Pago a través de nuestro WhatsApp. El VIP se activa en tu cuenta cuando se acredita el pago.</p>
+						)}
 					</div>
 
 					<div class="price-grid">
@@ -161,7 +169,12 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 												<strong class="price-amount">{money.format(option.price)}</strong>
 												<span class="price-per-day">{money.format(Math.round(option.price / option.days))} por día</span>
 												{saving > 0 && <span class="price-saving">Ahorrás {saving}%</span>}
-												{link ? (
+												{checkout && username ? (
+														<button type="button" class="btn btn-pay btn-mp js-checkout" data-level={plan.level} data-days={option.days}>
+															<svg class="btn-mp-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/><path d="M6 15h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+															<span class="js-checkout-label">Pagar con <strong>Mercado Pago</strong></span>
+														</button>
+													) : link ? (
 													<a class="btn btn-pay" href={link} target="_blank" rel="noopener noreferrer">Pagar por WhatsApp</a>
 												) : !username ? (
 													<a class="btn btn-pay" href="#login">Ingresá para comprar</a>
@@ -176,13 +189,24 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 						))}
 					</div>
 
-					<ol class="pay-steps">
-						<li><strong>Ingresá</strong> con tu cuenta en la web.</li>
-						<li><strong>Elegí</strong> la duración y tocá "Pagar por WhatsApp".</li>
-						<li>Se abre WhatsApp con tu cuenta y el plan ya escritos: <strong>envialo</strong> y te respondemos con el link de pago de Mercado Pago.</li>
-						<li>Cuando se acredita el pago, <strong>el VIP se activa</strong> en tu cuenta.</li>
-					</ol>
-					{catalog.contact && (
+					<p id="checkoutError" class="pay-error" role="alert" hidden></p>
+
+					{checkout ? (
+						<ol class="pay-steps">
+							<li><strong>Ingresá</strong> con tu cuenta en la web.</li>
+							<li><strong>Elegí</strong> la duración y tocá "Pagar con Mercado Pago".</li>
+							<li><strong>Pagá</strong> en Mercado Pago con tarjeta, débito o dinero en cuenta.</li>
+							<li>Al acreditarse el pago <strong>el VIP se activa solo</strong>. Lo ves en <a href="/account#pagos">Mis pagos</a>. Si estás conectado al juego, volvé a ingresar para que se aplique.</li>
+						</ol>
+					) : (
+						<ol class="pay-steps">
+							<li><strong>Ingresá</strong> con tu cuenta en la web.</li>
+							<li><strong>Elegí</strong> la duración y tocá "Pagar por WhatsApp".</li>
+							<li>Se abre WhatsApp con tu cuenta y el plan ya escritos: <strong>envialo</strong> y te respondemos con el link de pago de Mercado Pago.</li>
+							<li>Cuando se acredita el pago, <strong>el VIP se activa</strong> en tu cuenta.</li>
+						</ol>
+					)}
+					{!checkout && catalog.contact && (
 						<p class="pay-contact">WhatsApp de pagos: <a href={catalog.contact.whatsappUrl} target="_blank" rel="noopener noreferrer">+{catalog.contact.whatsapp}</a></p>
 					)}
 				</section>
@@ -198,7 +222,60 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 
 	</Main>
 </Layout>
+<script>
+	// Checkout Pro: la API crea la orden (con el precio del catálogo) y devuelve el link de MP
+	const errorBox = document.getElementById('checkoutError');
+	document.querySelectorAll<HTMLButtonElement>('.js-checkout').forEach((button) => {
+		button.addEventListener('click', async () => {
+			const buttons = document.querySelectorAll<HTMLButtonElement>('.js-checkout');
+			buttons.forEach((b) => (b.disabled = true));
+			const labelEl = button.querySelector<HTMLElement>('.js-checkout-label') ?? button;
+			const label = labelEl.innerHTML;
+			labelEl.textContent = 'Abriendo Mercado Pago…';
+			if (errorBox) errorBox.hidden = true;
+			try {
+				const res = await fetch('/api/account/payments/checkout', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ level: Number(button.dataset.level), days: Number(button.dataset.days) }),
+				});
+				const data = await res.json().catch(() => ({}));
+				if (res.status === 401) {
+					window.location.hash = 'login';
+					throw new Error('Tu sesión venció. Volvé a ingresar para comprar.');
+				}
+				if (!res.ok || !data.url) {
+					const message = Array.isArray(data.message) ? data.message.join(', ') : data.message;
+					throw new Error(message || 'No se pudo iniciar el pago. Probá de nuevo en un rato.');
+				}
+				window.location.href = data.url;
+			} catch (error) {
+				if (errorBox) {
+					errorBox.textContent = (error as Error).message;
+					errorBox.hidden = false;
+				}
+				buttons.forEach((b) => (b.disabled = false));
+				labelEl.innerHTML = label;
+			}
+		});
+	});
+</script>
 <style>
+	.pay-error {
+		max-width: 620px;
+		margin: 14px auto 0;
+		padding: 10px 14px;
+		border-left: 3px solid var(--color-error);
+		background: rgba(0, 0, 0, 0.25);
+		text-align: center;
+	}
+
+	.btn-pay:disabled {
+		opacity: 0.6;
+		cursor: wait;
+	}
+
 	.eyebrow {
 		margin: 18px 0 8px;
 		color: var(--color-danger);
@@ -408,6 +485,44 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 		/* Empuja el botón al fondo para que quede alineado entre opciones con y sin "Ahorrás". */
 		margin-top: auto;
 		font-size: 12px;
+	}
+
+	/* Botón de Mercado Pago: celeste de la marca, para que se reconozca de un vistazo. */
+	.btn-mp {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		background-color: #009ee3;
+		border-color: #009ee3;
+		color: #fff;
+		font-weight: 600;
+		cursor: pointer;
+		box-shadow: 0 2px 10px color-mix(in srgb, #009ee3 35%, transparent);
+		transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+	}
+
+	.btn-mp:hover:not(:disabled) {
+		background-color: #0086c3;
+		border-color: #0086c3;
+		color: #fff;
+		transform: translateY(-1px);
+		box-shadow: 0 4px 14px color-mix(in srgb, #009ee3 45%, transparent);
+	}
+
+	.btn-mp:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: 2px;
+	}
+
+	.btn-mp strong {
+		font-weight: 800;
+	}
+
+	.btn-mp-icon {
+		width: 18px;
+		height: 18px;
+		flex: 0 0 auto;
 	}
 
 	/* Logueado pero la API no tiene WhatsApp de pagos configurado (VIP_WHATSAPP_NUMBER). */

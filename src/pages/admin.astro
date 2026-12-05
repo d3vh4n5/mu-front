@@ -24,6 +24,7 @@ import Layout from '../layouts/Layout.astro';
       <nav class="tabs" role="tablist" aria-label="Secciones">
         <button type="button" role="tab" class="tab" data-tab="search" aria-selected="true">Buscar</button>
         <button type="button" role="tab" class="tab" data-tab="vip" aria-selected="false">VIP</button>
+        <button type="button" role="tab" class="tab" data-tab="payments" aria-selected="false">Pagos</button>
         <button type="button" role="tab" class="tab" data-tab="online" aria-selected="false">Online</button>
         <button type="button" role="tab" class="tab" data-tab="audit" aria-selected="false">Auditoría</button>
         <button type="button" role="tab" class="tab" data-tab="updates" aria-selected="false">Actualizaciones</button>
@@ -116,6 +117,43 @@ import Layout from '../layouts/Layout.astro';
         </div>
 
         <div id="vipList"></div>
+      </section>
+
+      <section data-panel="payments" class="panel" hidden>
+        <div class="panel-title">
+          <h2>Pagos (Mercado Pago)</h2>
+          <button type="button" class="link-button" id="refreshPayments">Actualizar</button>
+        </div>
+
+        <div id="paySummary" class="vip-summary"></div>
+
+        <form id="payFilters" class="vip-toolbar pay-filters">
+          <label class="sr-only" for="payAccount">Cuenta</label>
+          <input id="payAccount" name="account" type="search" maxlength="10" placeholder="Cuenta exacta..." autocomplete="off" spellcheck="false">
+          <label class="sr-only" for="payStatus">Estado</label>
+          <select id="payStatus" name="status">
+            <option value="">Todos los estados</option>
+            <option value="approved">Aprobados</option>
+            <option value="pending">Pendientes</option>
+            <option value="created">Sin completar</option>
+            <option value="rejected">Rechazados</option>
+            <option value="cancelled">Cancelados</option>
+            <option value="expired">Vencidos</option>
+            <option value="refunded">Reembolsados</option>
+            <option value="charged_back">Contracargos</option>
+          </select>
+          <label class="pay-date">Desde <input id="payFrom" name="from" type="date"></label>
+          <label class="pay-date">Hasta <input id="payTo" name="to" type="date"></label>
+          <button type="submit" class="btn adm-small">Filtrar</button>
+        </form>
+
+        <div id="payList"></div>
+        <div class="pay-pager">
+          <button type="button" class="btn btn-ghost adm-small" id="payPrev" disabled>Anterior</button>
+          <span id="payPageInfo" class="muted"></span>
+          <button type="button" class="btn btn-ghost adm-small" id="payNext" disabled>Siguiente</button>
+        </div>
+        <div id="payDetail"></div>
       </section>
 
       <section data-panel="online" class="panel" hidden>
@@ -552,6 +590,20 @@ import Layout from '../layouts/Layout.astro';
   .st-draft { color: color-mix(in srgb, var(--fg) 70%, transparent); }
   .muted { opacity: 0.65; }
 
+  /* Pagos */
+  .st-pay-ok { color: var(--color-succes); }
+  .st-pay-warn { color: orange; }
+  .st-pay-bad { color: var(--color-error); }
+  .st-pay-muted { color: color-mix(in srgb, var(--fg) 60%, transparent); }
+  .pay-filters input[type="search"] { flex: 1 1 160px; }
+  .pay-filters .pay-date { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; }
+  .pay-filters .pay-date input { flex: 0 0 auto; width: auto; }
+  .pay-filters .btn { height: 38px; }
+  .pay-pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+  .pay-alert { color: var(--color-error); font-weight: 700; }
+  .pay-mode { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; background: color-mix(in srgb, var(--fg) 10%, transparent); color: color-mix(in srgb, var(--fg) 75%, transparent); }
+  .pay-mode-manual { background: color-mix(in srgb, orange 18%, transparent); color: orange; }
+
   .news-form input[type="number"] {
     padding: 8px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
     background: #120c1c; color: var(--fg); font: inherit; font-weight: 400; font-size: 13px;
@@ -572,6 +624,19 @@ import Layout from '../layouts/Layout.astro';
 
 <script>
   import { getSession, isAdmin } from '../lib/client/session';
+  import {
+    STATUS_LABELS as PAY_STATUS_LABELS,
+    formatMoney,
+    formatServerDate,
+    methodLabel,
+    statusTone,
+    MAIL_STATUS_HELP,
+    MAIL_STATUS_LABELS,
+    mailTone,
+    type MailStatus,
+    type Payment,
+    type PaymentStatus,
+  } from '../lib/client/payments';
 
   type AccountStatus = 'active' | 'banned' | 'admin';
   type CharacterStatus = 'normal' | 'banned' | 'gm';
@@ -654,9 +719,13 @@ import Layout from '../layouts/Layout.astro';
     'promotion.update': 'Promo editada',
     'promotion.cancel': 'Promo cancelada',
     'promotion.delete': 'Promo borrada',
+    'payment.recheck': 'Pago reconsultado',
+    'payment.deliver': 'Pago acreditado a mano',
+    'payment.revoke': 'VIP de pago revocado',
+    'payment.resend_mail': 'Mail de pago reenviado',
   };
   const TARGET_LABEL: Record<string, string> = {
-    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios',
+    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago',
   };
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -705,6 +774,7 @@ import Layout from '../layouts/Layout.astro';
   // ------------------------------------------------------------------ tabs
   const loaders: Record<string, () => void> = {
     vip: () => loadVips(),
+    payments: () => { if (!payLoaded) loadAdminPayments(); },
     online: () => loadOnline(),
     audit: () => loadAudit(),
     updates: () => loadUpdates(),
@@ -1107,6 +1177,253 @@ import Layout from '../layouts/Layout.astro';
   }
 
   $('refreshVip')?.addEventListener('click', loadVips);
+
+  // ---------------------------------------------------------------- pagos
+  type AdminPayment = Payment & {
+    account: string; payerEmail: string | null; mpPreferenceId: string | null;
+    vipLevelBefore: number | null; vipExpiresBefore: string | null; revokedAt: string | null; updatedAt: string;
+    /** Cuenta del admin si fue manual. */
+    deliveredBy: string | null; revokedBy: string | null;
+    mail: {
+      kind: 'activated' | 'revoked' | null; to: string | null; status: MailStatus;
+      detail: string | null; sentAt: string | null; checkedAt: string | null;
+    } | null;
+    /** Pendiente hace más de summary.stalePendingDays: revisar a mano. */
+    stalePending?: boolean;
+  };
+  type PaymentEvent = {
+    id: number; source: string; mpPaymentId: string | null; topic: string | null; action: string | null;
+    status: string | null; statusDetail: string | null; note: string | null; createdAt: string;
+  };
+  type AdminPaymentDetail = AdminPayment & {
+    account: string;
+    events: PaymentEvent[];
+  };
+  type AdminPaymentList = {
+    items: AdminPayment[];
+    total: number;
+    summary: {
+      currency: string; monthApprovedAmount: number; monthApprovedCount: number;
+      monthByStatus: Partial<Record<PaymentStatus, number>>; approvedNotDelivered: number;
+      stalePending: number; stalePendingDays: number; inMediation: number; mailFailed: number;
+    };
+  };
+
+  const PAY_PAGE = 30;
+  let payOffset = 0;
+  let payLoaded = false;
+  let payOpen: string | null = null;
+  const payBadge = (status: PaymentStatus) =>
+    `<span class="badge-status st-pay-${statusTone(status)}">${esc(PAY_STATUS_LABELS[status] ?? status)}</span>`;
+  const SOURCE_LABEL: Record<string, string> = { webhook: 'Webhook', reconcile: 'Conciliación', checkout: 'Checkout', admin: 'Admin', player: 'Jugador', email: 'Mail' };
+
+  function payQuery(offset: number) {
+    const form = $('payFilters') as HTMLFormElement | null;
+    const params = new URLSearchParams({ limit: String(PAY_PAGE), offset: String(offset) });
+    if (form) {
+      for (const [key, value] of new FormData(form)) {
+        const v = String(value).trim();
+        if (v) params.set(key, v);
+      }
+    }
+    return params.toString();
+  }
+
+  /** "Automático" o "Manual (admin)". */
+  function payMode(mode: 'auto' | 'manual' | null, admin: string | null) {
+    if (!mode) return '';
+    return mode === 'manual'
+      ? `<span class="pay-mode pay-mode-manual" title="Lo hizo un administrador desde el panel">Manual${admin ? ` · ${esc(admin)}` : ''}</span>`
+      : '<span class="pay-mode" title="Lo hizo el sistema solo (webhook de MP o conciliación)">Automático</span>';
+  }
+
+  function payDelivery(p: AdminPayment) {
+    if (p.revoked) return `<span class="st-pay-bad">Revocado</span> ${payMode(p.revokedMode, p.revokedBy)}`;
+    if (p.delivered) return `<span class="st-pay-ok">Acreditado</span> ${payMode(p.deliveredMode, p.deliveredBy)}`;
+    if (p.status === 'approved') return '<span class="pay-alert">Sin acreditar</span>';
+    return '-';
+  }
+
+  function payMail(p: AdminPayment) {
+    if (!p.mail) return '<span class="muted">-</span>';
+    const status = p.mail.status;
+    const help = [MAIL_STATUS_HELP[status], p.mail.to, p.mail.detail].filter(Boolean).join(' · ');
+    return `<span class="st-pay-${mailTone(status)}" title="${esc(help)}">${esc(MAIL_STATUS_LABELS[status] ?? status)}</span>`;
+  }
+
+  function renderPaySummary(data: AdminPaymentList) {
+    const box = $('paySummary');
+    if (!box) return;
+    const s = data.summary;
+    const stat = (label: string, value: string) => `<dl class="vip-stat"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></dl>`;
+    box.innerHTML = [
+      stat('Cobrado este mes', formatMoney(s.monthApprovedAmount, s.currency)),
+      stat('Aprobados este mes', fmtNum(s.monthApprovedCount)),
+      stat('Pendientes este mes', fmtNum(s.monthByStatus.pending ?? 0)),
+      stat('Rechazados este mes', fmtNum(s.monthByStatus.rejected ?? 0)),
+      stat('Aprobados sin acreditar', fmtNum(s.approvedNotDelivered)),
+      ...(s.stalePending > 0 ? [stat(`Pendientes de +${s.stalePendingDays} días`, fmtNum(s.stalePending))] : []),
+      ...(s.inMediation > 0 ? [stat('En reclamo', fmtNum(s.inMediation))] : []),
+      ...(s.mailFailed > 0 ? [stat('Mails no entregados este mes', fmtNum(s.mailFailed))] : []),
+    ].join('');
+  }
+
+  async function loadAdminPayments(offset = payOffset) {
+    const list = $('payList');
+    if (!list) return;
+    if (!payLoaded) list.innerHTML = '<p class="result-empty">Cargando...</p>';
+    try {
+      const data = await api<AdminPaymentList>(`payments?${payQuery(offset)}`);
+      payLoaded = true;
+      payOffset = offset;
+      renderPaySummary(data);
+      list.innerHTML = data.items.length ? `
+        <div class="table-scroll">
+          <table class="adm-table">
+            <thead><tr><th>Fecha</th><th>Cuenta</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Medio</th><th>N.º MP</th><th>VIP</th><th>Mail</th><th></th></tr></thead>
+            <tbody>
+              ${data.items.map((p) => `
+                <tr>
+                  <td>${esc(formatServerDate(p.createdAt))}</td>
+                  <td><button type="button" class="link-button" data-open-account="${esc(p.account)}"><strong>${esc(p.account)}</strong></button></td>
+                  <td>VIP ${esc(p.days)} días</td>
+                  <td>${esc(formatMoney(p.amount, p.currency))}</td>
+                  <td>${payBadge(p.status)}${p.statusDetail === 'amount_mismatch' ? ' <span class="pay-alert" title="El monto cobrado no coincide">monto!</span>' : ''}${p.statusDetail === 'in_mediation' ? ' <span class="pay-alert" title="El comprador abrió un reclamo en Mercado Pago. Revisalo en tu cuenta de MP: si termina en reembolso o contracargo, el VIP se quita solo">en reclamo</span>' : ''}${p.stalePending ? ' <span class="pay-alert" title="Pendiente hace mucho: ya no se consulta solo. Usá Reconsultar en MP o revisalo en Mercado Pago">revisar</span>' : ''}</td>
+                  <td>${esc(methodLabel(p.paymentMethod))}</td>
+                  <td>${esc(p.mpPaymentId ?? '-')}</td>
+                  <td>${payDelivery(p)}</td>
+                  <td>${payMail(p)}</td>
+                  <td><button type="button" class="btn btn-ghost adm-small" data-pay-open="${esc(p.id)}">Detalle</button></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>` : '<p class="result-empty">No hay pagos que coincidan con el filtro.</p>';
+      const end = Math.min(offset + data.items.length, data.total);
+      $('payPageInfo')!.textContent = data.total ? `${offset + 1}-${end} de ${fmtNum(data.total)}` : '';
+      ($('payPrev') as HTMLButtonElement).disabled = offset === 0;
+      ($('payNext') as HTMLButtonElement).disabled = end >= data.total;
+      if (payOpen) await openPayment(payOpen, false);
+    } catch (error) {
+      list.innerHTML = '';
+      setFlash(error instanceof Error ? error.message : 'Error', 'error');
+    }
+  }
+
+  async function openPayment(id: string, scroll = true) {
+    const box = $('payDetail');
+    if (!box) return;
+    payOpen = id;
+    box.innerHTML = '<div class="detail">Cargando pago...</div>';
+    try {
+      const p = await api<AdminPaymentDetail>(`payments/${encodeURIComponent(id)}`);
+      const canRevoke = p.delivered && !p.revoked;
+      const canDeliver = p.status === 'approved' && !p.delivered;
+      const canResend = p.delivered || p.revoked;
+      box.innerHTML = `
+        <div class="detail" data-payment="${esc(p.id)}">
+          <div class="detail-head">
+            <h3>Pago ${payBadge(p.status)}</h3>
+            <div class="row-actions">
+              <button type="button" class="btn btn-ghost adm-small" data-pay-act="recheck">Reconsultar en MP</button>
+              ${canDeliver ? '<button type="button" class="btn adm-small" data-pay-act="deliver">Acreditar VIP</button>' : ''}
+              ${canRevoke ? '<button type="button" class="btn btn-danger adm-small" data-pay-act="revoke">Quitar VIP</button>' : ''}
+              ${canResend ? '<button type="button" class="btn btn-ghost adm-small" data-pay-act="resend-mail">Reenviar mail</button>' : ''}
+              <button type="button" class="btn btn-ghost adm-small" data-pay-act="close">Cerrar</button>
+            </div>
+          </div>
+          <dl class="detail-grid">
+            <div><dt>Cuenta</dt><dd><button type="button" class="link-button" data-open-account="${esc(p.account)}">${esc(p.account)}</button></dd></div>
+            <div><dt>Plan</dt><dd>VIP ${esc(p.days)} días</dd></div>
+            <div><dt>Monto</dt><dd>${esc(formatMoney(p.amount, p.currency))}</dd></div>
+            <div><dt>Detalle de estado</dt><dd>${esc(p.statusDetail ?? '-')}</dd></div>
+            <div><dt>Medio de pago</dt><dd>${esc(methodLabel(p.paymentMethod))}</dd></div>
+            <div><dt>Correo del pagador (MP)</dt><dd>${esc(p.payerEmail ?? '-')}</dd></div>
+            <div><dt>N.º operación MP</dt><dd>${esc(p.mpPaymentId ?? '-')}</dd></div>
+            <div><dt>Orden (external_reference)</dt><dd>${esc(p.id)}</dd></div>
+            <div><dt>Creado</dt><dd>${esc(formatServerDate(p.createdAt))}</dd></div>
+            <div><dt>Pagado</dt><dd>${esc(formatServerDate(p.paidAt))}</dd></div>
+            <div><dt>Acreditado</dt><dd>${p.delivered ? `${esc(formatServerDate(p.deliveredAt))} ${payMode(p.deliveredMode, p.deliveredBy)}` : payDelivery(p)}</dd></div>
+            <div><dt>VIP antes → después</dt><dd>${esc(formatServerDate(p.vipExpiresBefore))} → ${esc(formatServerDate(p.vipExpiresAfter))}</dd></div>
+            ${p.revoked ? `<div><dt>Revocado</dt><dd>${esc(formatServerDate(p.revokedAt))} ${payMode(p.revokedMode, p.revokedBy)}</dd></div>` : ''}
+            <div><dt>Mail al jugador${p.mail?.kind ? ` (${p.mail.kind === 'revoked' ? 'VIP quitado' : 'VIP activo'})` : ''}</dt><dd>${p.mail
+              ? `${payMail(p)} <span class="muted">${esc(p.mail.to ?? '')} · ${esc(formatServerDate(p.mail.sentAt))}</span>${p.mail.detail ? `<br><small class="muted">${esc(p.mail.detail)}</small>` : ''}`
+              : '<span class="muted">No se envió</span>'}</dd></div>
+          </dl>
+          <h4>Historial</h4>
+          ${p.events.length ? `
+            <div class="table-scroll">
+              <table class="adm-table">
+                <thead><tr><th>Fecha</th><th>Origen</th><th>N.º MP</th><th>Estado</th><th>Nota</th></tr></thead>
+                <tbody>
+                  ${p.events.map((e) => `
+                    <tr>
+                      <td>${esc(formatServerDate(e.createdAt))}</td>
+                      <td>${esc(SOURCE_LABEL[e.source] ?? e.source)}</td>
+                      <td>${esc(e.mpPaymentId ?? '-')}</td>
+                      <td>${esc(e.status ?? '-')}${e.statusDetail ? ` <span class="muted">(${esc(e.statusDetail)})</span>` : ''}</td>
+                      <td class="wrap">${esc(e.note ?? '')}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>` : '<p class="result-empty">Sin eventos.</p>'}
+        </div>`;
+      if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      box.innerHTML = '';
+      payOpen = null;
+      setFlash(error instanceof Error ? error.message : 'No se pudo cargar el pago', 'error');
+    }
+  }
+
+  async function payAction(id: string, action: 'recheck' | 'deliver' | 'revoke' | 'resend-mail', body: Record<string, unknown> = {}) {
+    const result = await api<{ message: string }>(`payments/${encodeURIComponent(id)}/${action}`, { method: 'POST', body });
+    setFlash(result.message, 'success');
+    await loadAdminPayments();
+    if (vipLoaded) await loadVips();
+  }
+
+  $('payFilters')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    loadAdminPayments(0);
+  });
+  $('refreshPayments')?.addEventListener('click', () => loadAdminPayments());
+  $('payPrev')?.addEventListener('click', () => loadAdminPayments(Math.max(0, payOffset - PAY_PAGE)));
+  $('payNext')?.addEventListener('click', () => loadAdminPayments(payOffset + PAY_PAGE));
+
+  $('payList')?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-pay-open]');
+    if (button) openPayment(button.dataset.payOpen!);
+  });
+
+  $('payDetail')?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-pay-act]');
+    const id = button?.closest<HTMLElement>('[data-payment]')?.dataset.payment;
+    if (!button || !id) return;
+    switch (button.dataset.payAct) {
+      case 'close':
+        payOpen = null;
+        $('payDetail')!.innerHTML = '';
+        break;
+      case 'recheck':
+        button.disabled = true;
+        payAction(id, 'recheck')
+          .catch((error) => setFlash(error instanceof Error ? error.message : 'Error', 'error'))
+          .finally(() => (button.disabled = false));
+        break;
+      case 'deliver':
+        askConfirm({ title: 'Acreditar VIP', message: 'Se acreditan los días de este pago a la cuenta. Usalo solo si revisaste el pago en Mercado Pago (por ejemplo, un monto que no coincidía).', reasonRequired: false, confirmLabel: 'Acreditar' },
+          (reason) => payAction(id, 'deliver', reason ? { reason } : {}));
+        break;
+      case 'resend-mail':
+        askConfirm({ title: 'Reenviar mail', message: 'Se vuelve a mandar al correo actual de la cuenta el último aviso de este pago (VIP activo o VIP quitado). Útil si el jugador corrigió su correo.', reasonRequired: false, hideReason: true, confirmLabel: 'Reenviar' },
+          () => payAction(id, 'resend-mail'));
+        break;
+      case 'revoke':
+        askConfirm({ title: 'Quitar VIP del pago', message: 'Se restan los días de este pago al vencimiento del VIP de la cuenta. Usalo si devolviste el dinero.', reasonRequired: true, confirmLabel: 'Quitar VIP', danger: true },
+          (reason) => payAction(id, 'revoke', { reason }));
+        break;
+    }
+  });
   ['vipFilterText', 'vipFilterStatus'].forEach((id) =>
     $(id)?.addEventListener(id === 'vipFilterText' ? 'input' : 'change', renderVipList));
 

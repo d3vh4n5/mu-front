@@ -7,13 +7,14 @@ export const runtime = 'nodejs';
 // Solo estas rutas se reenvían a la API (/api/v2/admin/...).
 // La autorización real (rol admin verificado en la base) la hace la API.
 const ALLOWED: Record<string, RegExp[]> = {
-  GET: [/^search$/, /^online$/, /^audit$/, /^updates$/, /^vips$/, /^accounts\/[^/]{1,10}$/, /^news$/, /^news\/\d{1,9}$/, /^benefits$/],
+  GET: [/^search$/, /^online$/, /^audit$/, /^updates$/, /^vips$/, /^accounts\/[^/]{1,10}$/, /^news$/, /^news\/\d{1,9}$/, /^benefits$/, /^payments$/, /^payments\/[0-9a-fA-F-]{36}$/],
   POST: [
     /^accounts\/[^/]{1,10}\/(ban|unban|vip)$/,
     /^characters\/[^/]{1,10}\/(ban|unban|gm|ungm)$/,
     /^news$/,
     /^promotions$/,
     /^promotions\/\d{1,9}\/cancel$/,
+    /^payments\/[0-9a-fA-F-]{36}\/(recheck|deliver|revoke|resend-mail)$/,
   ],
   PUT: [/^news\/\d{1,9}$/, /^benefits\/default$/, /^promotions\/\d{1,9}$/],
   DELETE: [/^news\/\d{1,9}$/, /^promotions\/\d{1,9}$/],
