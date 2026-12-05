@@ -14,7 +14,7 @@ const ALLOWED: Record<string, RegExp[]> = {
     /^news$/,
     /^promotions$/,
     /^promotions\/\d{1,9}\/cancel$/,
-    /^payments\/[0-9a-fA-F-]{36}\/(recheck|deliver|revoke)$/,
+    /^payments\/[0-9a-fA-F-]{36}\/(recheck|deliver|revoke|resend-mail)$/,
   ],
   PUT: [/^news\/\d{1,9}$/, /^benefits\/default$/, /^promotions\/\d{1,9}$/],
   DELETE: [/^news\/\d{1,9}$/, /^promotions\/\d{1,9}$/],

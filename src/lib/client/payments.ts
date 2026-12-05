@@ -23,7 +23,10 @@ export type Payment = {
   paymentMethod: string | null;
   mpPaymentId: string | null;
   delivered: boolean;
+  /** auto = lo acreditó el sistema solo; manual = un administrador. */
+  deliveredMode: 'auto' | 'manual' | null;
   revoked: boolean;
+  revokedMode: 'auto' | 'manual' | null;
   vipExpiresAfter: string | null;
   createdAt: string;
   paidAt: string | null;
@@ -97,8 +100,41 @@ export function formatMoney(amount: number, currency = 'ARS'): string {
 
 /** Texto corto del resultado para el jugador. */
 export function deliveryText(p: Payment): string {
-  if (p.revoked) return 'VIP quitado';
-  if (p.delivered) return 'VIP acreditado';
+  if (p.revoked) {
+    return p.revokedMode === 'manual' ? 'VIP quitado por un administrador' : 'VIP quitado';
+  }
+  if (p.delivered) {
+    return p.deliveredMode === 'manual'
+      ? 'VIP acreditado por un administrador'
+      : 'VIP acreditado automáticamente';
+  }
   if (p.status === 'approved') return 'Acreditando…';
   return '-';
+}
+
+export type MailStatus = 'sending' | 'delivered' | 'soft_bounce' | 'failed' | 'error' | 'no_email';
+
+export const MAIL_STATUS_LABELS: Record<MailStatus, string> = {
+  sending: 'Enviado',
+  delivered: 'Entregado',
+  soft_bounce: 'Rebote temporal',
+  failed: 'No entregado',
+  error: 'Error al enviar',
+  no_email: 'Sin correo',
+};
+
+export const MAIL_STATUS_HELP: Record<MailStatus, string> = {
+  sending: 'Brevo lo aceptó; todavía no confirmó la entrega',
+  delivered: 'Llegó al buzón del jugador',
+  soft_bounce: 'El servidor del jugador lo rechazó por ahora; Brevo reintenta',
+  failed: 'No se pudo entregar (correo inexistente, dominio inválido o bloqueado)',
+  error: 'Brevo no aceptó el envío',
+  no_email: 'La cuenta no tiene un correo válido',
+};
+
+/** Clase de color (ok | warn | bad | muted) del estado del mail. */
+export function mailTone(status: MailStatus): string {
+  if (status === 'delivered') return 'ok';
+  if (status === 'sending' || status === 'soft_bounce') return 'warn';
+  return 'bad';
 }

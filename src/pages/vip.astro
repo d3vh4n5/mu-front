@@ -170,7 +170,10 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 												<span class="price-per-day">{money.format(Math.round(option.price / option.days))} por día</span>
 												{saving > 0 && <span class="price-saving">Ahorrás {saving}%</span>}
 												{checkout && username ? (
-														<button type="button" class="btn btn-pay js-checkout" data-level={plan.level} data-days={option.days}>Pagar con Mercado Pago</button>
+														<button type="button" class="btn btn-pay btn-mp js-checkout" data-level={plan.level} data-days={option.days}>
+															<svg class="btn-mp-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/><path d="M6 15h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+															<span class="js-checkout-label">Pagar con <strong>Mercado Pago</strong></span>
+														</button>
 													) : link ? (
 													<a class="btn btn-pay" href={link} target="_blank" rel="noopener noreferrer">Pagar por WhatsApp</a>
 												) : !username ? (
@@ -226,8 +229,9 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 		button.addEventListener('click', async () => {
 			const buttons = document.querySelectorAll<HTMLButtonElement>('.js-checkout');
 			buttons.forEach((b) => (b.disabled = true));
-			const label = button.textContent;
-			button.textContent = 'Abriendo Mercado Pago…';
+			const labelEl = button.querySelector<HTMLElement>('.js-checkout-label') ?? button;
+			const label = labelEl.innerHTML;
+			labelEl.textContent = 'Abriendo Mercado Pago…';
 			if (errorBox) errorBox.hidden = true;
 			try {
 				const res = await fetch('/api/account/payments/checkout', {
@@ -252,7 +256,7 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 					errorBox.hidden = false;
 				}
 				buttons.forEach((b) => (b.disabled = false));
-				button.textContent = label;
+				labelEl.innerHTML = label;
 			}
 		});
 	});
@@ -481,6 +485,44 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 		/* Empuja el botón al fondo para que quede alineado entre opciones con y sin "Ahorrás". */
 		margin-top: auto;
 		font-size: 12px;
+	}
+
+	/* Botón de Mercado Pago: celeste de la marca, para que se reconozca de un vistazo. */
+	.btn-mp {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		background-color: #009ee3;
+		border-color: #009ee3;
+		color: #fff;
+		font-weight: 600;
+		cursor: pointer;
+		box-shadow: 0 2px 10px color-mix(in srgb, #009ee3 35%, transparent);
+		transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+	}
+
+	.btn-mp:hover:not(:disabled) {
+		background-color: #0086c3;
+		border-color: #0086c3;
+		color: #fff;
+		transform: translateY(-1px);
+		box-shadow: 0 4px 14px color-mix(in srgb, #009ee3 45%, transparent);
+	}
+
+	.btn-mp:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: 2px;
+	}
+
+	.btn-mp strong {
+		font-weight: 800;
+	}
+
+	.btn-mp-icon {
+		width: 18px;
+		height: 18px;
+		flex: 0 0 auto;
 	}
 
 	/* Logueado pero la API no tiene WhatsApp de pagos configurado (VIP_WHATSAPP_NUMBER). */

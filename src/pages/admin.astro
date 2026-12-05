@@ -601,6 +601,8 @@ import Layout from '../layouts/Layout.astro';
   .pay-filters .btn { height: 38px; }
   .pay-pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
   .pay-alert { color: var(--color-error); font-weight: 700; }
+  .pay-mode { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; background: color-mix(in srgb, var(--fg) 10%, transparent); color: color-mix(in srgb, var(--fg) 75%, transparent); }
+  .pay-mode-manual { background: color-mix(in srgb, orange 18%, transparent); color: orange; }
 
   .news-form input[type="number"] {
     padding: 8px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
@@ -628,6 +630,10 @@ import Layout from '../layouts/Layout.astro';
     formatServerDate,
     methodLabel,
     statusTone,
+    MAIL_STATUS_HELP,
+    MAIL_STATUS_LABELS,
+    mailTone,
+    type MailStatus,
     type Payment,
     type PaymentStatus,
   } from '../lib/client/payments';
@@ -716,6 +722,7 @@ import Layout from '../layouts/Layout.astro';
     'payment.recheck': 'Pago reconsultado',
     'payment.deliver': 'Pago acreditado a mano',
     'payment.revoke': 'VIP de pago revocado',
+    'payment.resend_mail': 'Mail de pago reenviado',
   };
   const TARGET_LABEL: Record<string, string> = {
     account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago',
@@ -1175,6 +1182,12 @@ import Layout from '../layouts/Layout.astro';
   type AdminPayment = Payment & {
     account: string; payerEmail: string | null; mpPreferenceId: string | null;
     vipLevelBefore: number | null; vipExpiresBefore: string | null; revokedAt: string | null; updatedAt: string;
+    /** Cuenta del admin si fue manual. */
+    deliveredBy: string | null; revokedBy: string | null;
+    mail: {
+      kind: 'activated' | 'revoked' | null; to: string | null; status: MailStatus;
+      detail: string | null; sentAt: string | null; checkedAt: string | null;
+    } | null;
     /** Pendiente hace más de summary.stalePendingDays: revisar a mano. */
     stalePending?: boolean;
   };
@@ -1192,7 +1205,7 @@ import Layout from '../layouts/Layout.astro';
     summary: {
       currency: string; monthApprovedAmount: number; monthApprovedCount: number;
       monthByStatus: Partial<Record<PaymentStatus, number>>; approvedNotDelivered: number;
-      stalePending: number; stalePendingDays: number; inMediation: number;
+      stalePending: number; stalePendingDays: number; inMediation: number; mailFailed: number;
     };
   };
 
@@ -1202,7 +1215,7 @@ import Layout from '../layouts/Layout.astro';
   let payOpen: string | null = null;
   const payBadge = (status: PaymentStatus) =>
     `<span class="badge-status st-pay-${statusTone(status)}">${esc(PAY_STATUS_LABELS[status] ?? status)}</span>`;
-  const SOURCE_LABEL: Record<string, string> = { webhook: 'Webhook', reconcile: 'Conciliación', checkout: 'Checkout', admin: 'Admin' };
+  const SOURCE_LABEL: Record<string, string> = { webhook: 'Webhook', reconcile: 'Conciliación', checkout: 'Checkout', admin: 'Admin', player: 'Jugador', email: 'Mail' };
 
   function payQuery(offset: number) {
     const form = $('payFilters') as HTMLFormElement | null;
@@ -1216,11 +1229,26 @@ import Layout from '../layouts/Layout.astro';
     return params.toString();
   }
 
+  /** "Automático" o "Manual (admin)". */
+  function payMode(mode: 'auto' | 'manual' | null, admin: string | null) {
+    if (!mode) return '';
+    return mode === 'manual'
+      ? `<span class="pay-mode pay-mode-manual" title="Lo hizo un administrador desde el panel">Manual${admin ? ` · ${esc(admin)}` : ''}</span>`
+      : '<span class="pay-mode" title="Lo hizo el sistema solo (webhook de MP o conciliación)">Automático</span>';
+  }
+
   function payDelivery(p: AdminPayment) {
-    if (p.revoked) return '<span class="st-pay-bad">Revocado</span>';
-    if (p.delivered) return '<span class="st-pay-ok">Acreditado</span>';
+    if (p.revoked) return `<span class="st-pay-bad">Revocado</span> ${payMode(p.revokedMode, p.revokedBy)}`;
+    if (p.delivered) return `<span class="st-pay-ok">Acreditado</span> ${payMode(p.deliveredMode, p.deliveredBy)}`;
     if (p.status === 'approved') return '<span class="pay-alert">Sin acreditar</span>';
     return '-';
+  }
+
+  function payMail(p: AdminPayment) {
+    if (!p.mail) return '<span class="muted">-</span>';
+    const status = p.mail.status;
+    const help = [MAIL_STATUS_HELP[status], p.mail.to, p.mail.detail].filter(Boolean).join(' · ');
+    return `<span class="st-pay-${mailTone(status)}" title="${esc(help)}">${esc(MAIL_STATUS_LABELS[status] ?? status)}</span>`;
   }
 
   function renderPaySummary(data: AdminPaymentList) {
@@ -1236,6 +1264,7 @@ import Layout from '../layouts/Layout.astro';
       stat('Aprobados sin acreditar', fmtNum(s.approvedNotDelivered)),
       ...(s.stalePending > 0 ? [stat(`Pendientes de +${s.stalePendingDays} días`, fmtNum(s.stalePending))] : []),
       ...(s.inMediation > 0 ? [stat('En reclamo', fmtNum(s.inMediation))] : []),
+      ...(s.mailFailed > 0 ? [stat('Mails no entregados este mes', fmtNum(s.mailFailed))] : []),
     ].join('');
   }
 
@@ -1251,7 +1280,7 @@ import Layout from '../layouts/Layout.astro';
       list.innerHTML = data.items.length ? `
         <div class="table-scroll">
           <table class="adm-table">
-            <thead><tr><th>Fecha</th><th>Cuenta</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Medio</th><th>N.º MP</th><th>VIP</th><th></th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Cuenta</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Medio</th><th>N.º MP</th><th>VIP</th><th>Mail</th><th></th></tr></thead>
             <tbody>
               ${data.items.map((p) => `
                 <tr>
@@ -1263,6 +1292,7 @@ import Layout from '../layouts/Layout.astro';
                   <td>${esc(methodLabel(p.paymentMethod))}</td>
                   <td>${esc(p.mpPaymentId ?? '-')}</td>
                   <td>${payDelivery(p)}</td>
+                  <td>${payMail(p)}</td>
                   <td><button type="button" class="btn btn-ghost adm-small" data-pay-open="${esc(p.id)}">Detalle</button></td>
                 </tr>`).join('')}
             </tbody>
@@ -1288,6 +1318,7 @@ import Layout from '../layouts/Layout.astro';
       const p = await api<AdminPaymentDetail>(`payments/${encodeURIComponent(id)}`);
       const canRevoke = p.delivered && !p.revoked;
       const canDeliver = p.status === 'approved' && !p.delivered;
+      const canResend = p.delivered || p.revoked;
       box.innerHTML = `
         <div class="detail" data-payment="${esc(p.id)}">
           <div class="detail-head">
@@ -1296,6 +1327,7 @@ import Layout from '../layouts/Layout.astro';
               <button type="button" class="btn btn-ghost adm-small" data-pay-act="recheck">Reconsultar en MP</button>
               ${canDeliver ? '<button type="button" class="btn adm-small" data-pay-act="deliver">Acreditar VIP</button>' : ''}
               ${canRevoke ? '<button type="button" class="btn btn-danger adm-small" data-pay-act="revoke">Quitar VIP</button>' : ''}
+              ${canResend ? '<button type="button" class="btn btn-ghost adm-small" data-pay-act="resend-mail">Reenviar mail</button>' : ''}
               <button type="button" class="btn btn-ghost adm-small" data-pay-act="close">Cerrar</button>
             </div>
           </div>
@@ -1310,9 +1342,12 @@ import Layout from '../layouts/Layout.astro';
             <div><dt>Orden (external_reference)</dt><dd>${esc(p.id)}</dd></div>
             <div><dt>Creado</dt><dd>${esc(formatServerDate(p.createdAt))}</dd></div>
             <div><dt>Pagado</dt><dd>${esc(formatServerDate(p.paidAt))}</dd></div>
-            <div><dt>Acreditado</dt><dd>${p.delivered ? esc(formatServerDate(p.deliveredAt)) : payDelivery(p)}</dd></div>
+            <div><dt>Acreditado</dt><dd>${p.delivered ? `${esc(formatServerDate(p.deliveredAt))} ${payMode(p.deliveredMode, p.deliveredBy)}` : payDelivery(p)}</dd></div>
             <div><dt>VIP antes → después</dt><dd>${esc(formatServerDate(p.vipExpiresBefore))} → ${esc(formatServerDate(p.vipExpiresAfter))}</dd></div>
-            ${p.revoked ? `<div><dt>Revocado</dt><dd>${esc(formatServerDate(p.revokedAt))}</dd></div>` : ''}
+            ${p.revoked ? `<div><dt>Revocado</dt><dd>${esc(formatServerDate(p.revokedAt))} ${payMode(p.revokedMode, p.revokedBy)}</dd></div>` : ''}
+            <div><dt>Mail al jugador${p.mail?.kind ? ` (${p.mail.kind === 'revoked' ? 'VIP quitado' : 'VIP activo'})` : ''}</dt><dd>${p.mail
+              ? `${payMail(p)} <span class="muted">${esc(p.mail.to ?? '')} · ${esc(formatServerDate(p.mail.sentAt))}</span>${p.mail.detail ? `<br><small class="muted">${esc(p.mail.detail)}</small>` : ''}`
+              : '<span class="muted">No se envió</span>'}</dd></div>
           </dl>
           <h4>Historial</h4>
           ${p.events.length ? `
@@ -1340,7 +1375,7 @@ import Layout from '../layouts/Layout.astro';
     }
   }
 
-  async function payAction(id: string, action: 'recheck' | 'deliver' | 'revoke', body: Record<string, unknown> = {}) {
+  async function payAction(id: string, action: 'recheck' | 'deliver' | 'revoke' | 'resend-mail', body: Record<string, unknown> = {}) {
     const result = await api<{ message: string }>(`payments/${encodeURIComponent(id)}/${action}`, { method: 'POST', body });
     setFlash(result.message, 'success');
     await loadAdminPayments();
@@ -1378,6 +1413,10 @@ import Layout from '../layouts/Layout.astro';
       case 'deliver':
         askConfirm({ title: 'Acreditar VIP', message: 'Se acreditan los días de este pago a la cuenta. Usalo solo si revisaste el pago en Mercado Pago (por ejemplo, un monto que no coincidía).', reasonRequired: false, confirmLabel: 'Acreditar' },
           (reason) => payAction(id, 'deliver', reason ? { reason } : {}));
+        break;
+      case 'resend-mail':
+        askConfirm({ title: 'Reenviar mail', message: 'Se vuelve a mandar al correo actual de la cuenta el último aviso de este pago (VIP activo o VIP quitado). Útil si el jugador corrigió su correo.', reasonRequired: false, hideReason: true, confirmLabel: 'Reenviar' },
+          () => payAction(id, 'resend-mail'));
         break;
       case 'revoke':
         askConfirm({ title: 'Quitar VIP del pago', message: 'Se restan los días de este pago al vencimiento del VIP de la cuenta. Usalo si devolviste el dinero.', reasonRequired: true, confirmLabel: 'Quitar VIP', danger: true },
