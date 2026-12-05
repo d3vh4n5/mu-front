@@ -6,8 +6,8 @@ export const runtime = 'nodejs';
 
 // Solo estas rutas se reenvían a la API (/api/v2/account/...)
 const ALLOWED: Record<string, RegExp[]> = {
-  GET: [/^$/],
-  POST: [/^characters\/[^/]{1,10}\/(reset|add-points|pk-clear|unstuck)$/],
+  GET: [/^$/, /^payments$/, /^payments\/[0-9a-fA-F-]{36}$/],
+  POST: [/^characters\/[^/]{1,10}\/(reset|add-points|pk-clear|unstuck)$/, /^payments\/checkout$/],
 };
 
 const forward: APIRoute = async ({ params, request, cookies, clientAddress }) => {
@@ -18,8 +18,11 @@ const forward: APIRoute = async ({ params, request, cookies, clientAddress }) =>
     return json({ message: 'Ruta no permitida' }, 404);
   }
 
+  // Solo la lista de pagos acepta query (paginación)
+  const search = method === 'GET' && path === 'payments' ? new URL(request.url).search : '';
+
   return proxyAuthenticated({
-    path: `/account${path ? `/${encodePath(path)}` : ''}`,
+    path: `/account${path ? `/${encodePath(path)}` : ''}${search}`,
     method,
     request,
     cookies,
