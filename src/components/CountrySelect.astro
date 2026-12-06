@@ -1,0 +1,30 @@
+---
+import CountryPicker from './CountryPicker.astro';
+
+interface Props {
+	id: string;
+	name?: string;
+	label?: string;
+	value?: string;
+	hint?: string;
+}
+const { id, name = 'country', label = 'País', value = 'AR', hint } = Astro.props;
+---
+<div class="input-group">
+	<span class="field-label" id={`${id}-label`}>{label}</span>
+	<CountryPicker id={id} name={name} label={label} value={value} labelledBy={`${id}-label`} />
+	{hint && <small>{hint}</small>}
+</div>
+
+<style>
+	.input-group {
+		margin-bottom: 18px;
+	}
+
+	small {
+		display: block;
+		margin-top: 5px;
+		font-size: 11px;
+		opacity: 0.8;
+	}
+</style>

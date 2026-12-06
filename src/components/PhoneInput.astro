@@ -1,0 +1,69 @@
+---
+import CountryPicker from './CountryPicker.astro';
+
+interface Props {
+	id: string;
+	name?: string;
+	label?: string;
+	/** Valor inicial en E.164 (+5491123456789). */
+	value?: string;
+	/** id de un CountrySelect: el código sigue al país elegido. */
+	follow?: string;
+	required?: boolean;
+}
+const { id, name = 'phone', label = 'Celular', value = '', follow, required = false } = Astro.props;
+---
+<div class="input-group phone-input" id={id} data-phone-input data-follow={follow}>
+	<label for={`${id}-number`}>{label}</label>
+	<div class="phone-row">
+		<CountryPicker id={`${id}-country`} name={`${name}Country`} label="Código de país" showDial />
+		<input id={`${id}-number`} type="tel" inputmode="tel" autocomplete="tel-national" data-phone-number required={required} aria-describedby={`${id}-hint ${id}-status`} />
+	</div>
+	<input type="hidden" name={name} value={value} data-phone-value />
+	<small id={`${id}-hint`} data-phone-hint></small>
+	<small id={`${id}-status`} class="phone-status" data-phone-status aria-live="polite"></small>
+</div>
+
+<style>
+	.input-group {
+		margin-bottom: 18px;
+	}
+
+	small {
+		display: block;
+		margin-top: 5px;
+		font-size: 11px;
+		opacity: 0.8;
+	}
+
+	.phone-row {
+		display: flex;
+		gap: 6px;
+		align-items: stretch;
+	}
+
+	.phone-row input {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.phone-status:empty {
+		display: none;
+	}
+
+	.phone-status.ok {
+		color: #7bd88f;
+	}
+
+	.phone-status.error {
+		color: #ff7a6b;
+	}
+</style>
+
+<script>
+	import { countryPicker } from '@/lib/client/country-picker';
+	import { phoneInput } from '@/lib/client/phone-input';
+	// Primero los selectores de país (el teléfono puede seguir a uno)
+	document.querySelectorAll<HTMLElement>('[data-country-picker]').forEach((root) => countryPicker(root));
+	document.querySelectorAll<HTMLElement>('[data-phone-input]').forEach((root) => phoneInput(root));
+</script>

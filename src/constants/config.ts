@@ -26,6 +26,13 @@ export const config = {
         //                   "completo" = banner completo y el título dentro del contenedor
         hero: "franja" as "franja" | "completo"
     },
+    social: {
+        // Redes del servidor: se muestran en el pie de todas las páginas
+        instagram: {
+            user: "mu.campana",
+            url: "https://www.instagram.com/mu.campana/"
+        }
+    },
     contact: {
         // Correo para consultas o problemas; se usa en todo el sitio
         email: "staff@mucampana.com"

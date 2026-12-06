@@ -69,6 +69,7 @@ export const prerender = false;
 
 <script>
   import { formatMoney, formatServerDate, type Payment } from '../../lib/client/payments';
+  import { loadServerClock } from '../../lib/client/server-clock';
 
   const $ = (id: string) => document.getElementById(id);
   const POLL_MS = 3000;
@@ -143,6 +144,7 @@ export const prerender = false;
           show('bad', '!', 'Pago no encontrado', 'No encontramos este pago en tu cuenta. Revisá "Mis pagos".');
           return;
         }
+        await loadServerClock();
         if (res.ok && render((await res.json()) as Payment)) return;
       } catch {
         // error de red: se reintenta

@@ -454,6 +454,7 @@ import Layout from '../layouts/Layout.astro';
   .st-active, .st-normal { color: var(--color-succes); }
   .st-banned { color: var(--color-error); }
   .st-admin, .st-gm { color: var(--color-danger); }
+  .st-unverified { color: #e0b000; }
   .st-online { color: var(--color-succes); }
   .st-offline { color: color-mix(in srgb, var(--fg) 70%, transparent); }
 
@@ -624,6 +625,7 @@ import Layout from '../layouts/Layout.astro';
 
 <script>
   import { getSession, isAdmin } from '../lib/client/session';
+  import { loadServerClock } from '../lib/client/server-clock';
   import {
     STATUS_LABELS as PAY_STATUS_LABELS,
     formatMoney,
@@ -645,12 +647,12 @@ import Layout from '../layouts/Layout.astro';
     TargetType: string; Target: string; Reason: string | null; Ip: string | null;
   };
   type SearchResult = {
-    accounts: { username: string; name: string; email: string; status: AccountStatus; accountLevel: number }[];
+    accounts: { username: string; name: string; email: string; status: AccountStatus; emailVerified: boolean; accountLevel: number }[];
     characters: { name: string; account: string; className: string; level: number; resets: number; status: CharacterStatus }[];
   };
   type AccountDetail = {
     account: {
-      username: string; name: string; email: string; status: AccountStatus;
+      username: string; name: string; email: string; status: AccountStatus; emailVerified: boolean;
       storedAccountLevel: number; accountLevel: number; vipExpiresAt: string | null; createdAt: string | null;
     };
     connection: {
@@ -701,11 +703,12 @@ import Layout from '../layouts/Layout.astro';
   };
 
   const STATUS_LABEL: Record<string, string> = {
-    active: 'Activa', banned: 'Baneado', admin: 'Admin', normal: 'Normal', gm: 'GM',
+    active: 'Activa', banned: 'Baneado', admin: 'Admin', normal: 'Normal', gm: 'GM', unverified: 'Sin verificar',
   };
   const ACTION_LABEL: Record<string, string> = {
     'account.ban': 'Ban de cuenta',
     'account.unban': 'Desban de cuenta',
+    'account.verify_email': 'Correo verificado a mano',
     'account.vip': 'Cambio de VIP',
     'character.ban': 'Ban de personaje',
     'character.unban': 'Desban de personaje',
@@ -815,7 +818,7 @@ import Layout from '../layouts/Layout.astro';
             ${data.accounts.length ? data.accounts.map((a) => `
               <button type="button" class="result-item" data-open-account="${esc(a.username)}">
                 <span><strong>${esc(a.username)}</strong> <small>${esc(a.email)}</small></span>
-                <span>${a.accountLevel > 0 ? `<small>${esc(vipName(a.accountLevel))}</small> ` : ''}${badge(a.status)}</span>
+                <span>${a.accountLevel > 0 ? `<small>${esc(vipName(a.accountLevel))}</small> ` : ''}${a.emailVerified ? '' : `${badge('unverified')} `}${badge(a.status)}</span>
               </button>`).join('') : '<p class="result-empty">Sin resultados</p>'}
           </div>
         </div>
@@ -890,11 +893,15 @@ import Layout from '../layouts/Layout.astro';
         ? ''
         : `<button type="button" class="btn btn-danger adm-small" data-act="account-ban">Banear cuenta</button>`;
 
+    const verifyAction = account.emailVerified
+      ? ''
+      : `<button type="button" class="btn adm-small" data-act="account-verify-email">Verificar correo</button>`;
+
     accountDetail.innerHTML = `
       <article class="detail" data-account="${esc(account.username)}">
         <div class="detail-head">
-          <h3>${esc(account.username)} ${badge(account.status)}</h3>
-          <div class="row-actions">${accountAction}</div>
+          <h3>${esc(account.username)} ${account.emailVerified ? '' : badge('unverified')} ${badge(account.status)}</h3>
+          <div class="row-actions">${verifyAction}${accountAction}</div>
         </div>
         <dl class="detail-grid">
           <div><dt>Nombre</dt><dd>${esc(account.name)}</dd></div>
@@ -1030,6 +1037,10 @@ import Layout from '../layouts/Layout.astro';
       case 'account-unban':
         askConfirm({ title: `Desbanear cuenta ${username}`, message: 'La cuenta volverá a poder ingresar.', reasonRequired: false, confirmLabel: 'Desbanear' },
           (reason) => runAndRefresh(`accounts/${enc(username!)}/unban`, reason ? { reason } : {}));
+        break;
+      case 'account-verify-email':
+        askConfirm({ title: `Verificar correo de ${username}`, message: 'Usalo solo si confirmaste que el correo es del jugador (por ejemplo, te escribió desde esa dirección). La cuenta podrá entrar al juego y recibe el VIP de bienvenida.', reasonRequired: false, confirmLabel: 'Verificar' },
+          (reason) => runAndRefresh(`accounts/${enc(username!)}/verify-email`, reason ? { reason } : {}));
         break;
       case 'character-ban':
         askConfirm({ title: `Banear a ${character}`, message: 'El personaje quedará bloqueado.', reasonRequired: true, confirmLabel: 'Banear', danger: true },
@@ -1273,7 +1284,7 @@ import Layout from '../layouts/Layout.astro';
     if (!list) return;
     if (!payLoaded) list.innerHTML = '<p class="result-empty">Cargando...</p>';
     try {
-      const data = await api<AdminPaymentList>(`payments?${payQuery(offset)}`);
+      const [data] = await Promise.all([api<AdminPaymentList>(`payments?${payQuery(offset)}`), loadServerClock()]);
       payLoaded = true;
       payOffset = offset;
       renderPaySummary(data);
@@ -1315,7 +1326,7 @@ import Layout from '../layouts/Layout.astro';
     payOpen = id;
     box.innerHTML = '<div class="detail">Cargando pago...</div>';
     try {
-      const p = await api<AdminPaymentDetail>(`payments/${encodeURIComponent(id)}`);
+      const [p] = await Promise.all([api<AdminPaymentDetail>(`payments/${encodeURIComponent(id)}`), loadServerClock()]);
       const canRevoke = p.delivered && !p.revoked;
       const canDeliver = p.status === 'approved' && !p.delivered;
       const canResend = p.delivered || p.revoked;

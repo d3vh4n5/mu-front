@@ -13,6 +13,10 @@ import Captcha from './Captcha.astro';
       <button type="submit" class="btn primary">Ingresar</button>
       <a href="/forgot-password">¿Olvidaste tu contraseña?</a>
       <p id="widgetMessage" role="status" aria-live="polite"></p>
+      <div id="widgetVerify" class="widget-verify" hidden>
+        <button type="button" class="btn" id="widgetResend">Reenviar correo de verificación</button>
+        <p id="widgetResendMessage" role="status" aria-live="polite"></p>
+      </div>
     </form>
   </div>
   <div id="loggedIn" hidden>
@@ -99,17 +103,46 @@ import Captcha from './Captcha.astro';
   }
 
   [hidden] { display: none !important; }
+
+  .widget-verify {
+    margin-top: 6px;
+  }
+
+  .widget-verify[hidden] {
+    display: none;
+  }
+
+  .widget-verify .btn {
+    width: 100%;
+    font-size: 12px;
+  }
+
+  #widgetResendMessage {
+    font-size: 11px;
+  }
+
+  #widgetResendMessage:empty {
+    display: none;
+  }
 </style>
 
 <script>
   import { getSession, logout } from '../lib/client/session';
   import { CAPTCHA_PENDING, readCaptcha, resetCaptcha } from '../lib/client/captcha';
+  import { bindResendButton } from '../lib/client/verification';
 
   const widgetForm = document.getElementById('loginWidgetForm') as HTMLFormElement | null;
   const widgetMessage = document.getElementById('widgetMessage');
   const loggedOut = document.getElementById('loggedOut');
   const loggedIn = document.getElementById('loggedIn');
   const widgetWelcome = document.getElementById('widgetWelcome');
+  const widgetVerify = document.getElementById('widgetVerify');
+  let pendingEmail = '';
+  bindResendButton(
+    document.getElementById('widgetResend') as HTMLButtonElement,
+    document.getElementById('widgetResendMessage')!,
+    () => pendingEmail,
+  );
 
   const renderSession = async () => {
     const session = await getSession();
@@ -135,6 +168,7 @@ import Captcha from './Captcha.astro';
     }
     widgetMessage.textContent = 'Ingresando...';
     widgetMessage.className = '';
+    if (widgetVerify) widgetVerify.hidden = true;
 
     try {
       const response = await fetch('/api/login', {
@@ -147,6 +181,14 @@ import Captcha from './Captcha.astro';
         }),
       });
       const result = await response.json();
+      if (result.code === 'EMAIL_NOT_VERIFIED') {
+        pendingEmail = result.email || '';
+        widgetMessage.textContent = result.message;
+        widgetMessage.className = 'error';
+        if (widgetVerify) widgetVerify.hidden = false;
+        resetCaptcha(widgetForm);
+        return;
+      }
       if (!response.ok || !result.user) {
         throw new Error(result.message || result.error || 'Usuario o contraseña incorrectos');
       }

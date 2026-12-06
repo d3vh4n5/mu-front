@@ -1,0 +1,150 @@
+---
+import Main from '../components/Main.astro';
+import Layout from '../layouts/Layout.astro';
+import { config } from '../constants/config';
+---
+
+<Layout heading={{ eyebrow: "Tu cuenta", title: "Verificar correo" }} title="Verificar correo" noindex>
+	<Main>
+		<div class="container">
+			<section class="form-card verify-card">
+				<p id="verifyIcon" class="verify-icon" aria-hidden="true">⏳</p>
+				<h2 id="verifyTitle">Verificando tu correo...</h2>
+				<p id="verifyMessage" role="status" aria-live="polite"></p>
+
+				<div id="verifyOk" class="verify-actions" hidden>
+					<a class="btn primary" href="/downloads">Descargar el juego</a>
+					<a class="btn" href="/#login">Iniciar sesión en la web</a>
+				</div>
+
+				<form id="verifyRetry" class="verify-retry" hidden>
+					<p>Pedí un enlace nuevo. Te lo mandamos al correo con el que te registraste.</p>
+					<label for="retryEmail">Correo electrónico</label>
+					<input id="retryEmail" type="email" autocomplete="email" required>
+					<button type="button" class="btn primary" id="retryButton">Reenviar correo</button>
+					<p id="retryMessage" role="status" aria-live="polite"></p>
+					<p class="verify-help">¿Sigue sin llegar? Revisá spam o correo no deseado, o escribinos a <a href={`mailto:${config.contact.email}`}>{config.contact.email}</a>.</p>
+				</form>
+			</section>
+		</div>
+	</Main>
+</Layout>
+
+<style>
+	.container {
+		width: 100%;
+	}
+
+	.verify-card {
+		text-align: center;
+		line-height: 1.6;
+	}
+
+	.verify-icon {
+		margin: 0;
+		font-size: 42px;
+	}
+
+	h2 {
+		margin: 6px 0 10px;
+		color: var(--color-danger);
+	}
+
+	.verify-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px;
+		margin-top: 18px;
+	}
+
+	.verify-actions[hidden],
+	.verify-retry[hidden] {
+		display: none;
+	}
+
+	.verify-actions .btn {
+		width: auto;
+	}
+
+	.verify-retry {
+		margin-top: 18px;
+		text-align: left;
+	}
+
+	.verify-retry .btn {
+		width: 100%;
+		margin-top: 12px;
+	}
+
+	#retryMessage:empty {
+		display: none;
+	}
+
+	.verify-help {
+		font-size: 12px;
+		opacity: 0.85;
+	}
+
+	.verify-help a {
+		color: var(--color-danger);
+	}
+</style>
+
+<script>
+	import { throwConfetti } from '@/utils/confetti';
+	import { bindResendButton } from '@/lib/client/verification';
+
+	const icon = document.getElementById('verifyIcon')!;
+	const title = document.getElementById('verifyTitle')!;
+	const message = document.getElementById('verifyMessage')!;
+	const ok = document.getElementById('verifyOk')!;
+	const retry = document.getElementById('verifyRetry') as HTMLFormElement;
+	const retryEmail = document.getElementById('retryEmail') as HTMLInputElement;
+
+	bindResendButton(
+		document.getElementById('retryButton') as HTMLButtonElement,
+		document.getElementById('retryMessage')!,
+		() => retryEmail.value,
+	);
+	retry.addEventListener('submit', (event) => {
+		event.preventDefault();
+		document.getElementById('retryButton')?.click();
+	});
+
+	const fail = (text: string) => {
+		icon.textContent = '⚠';
+		title.textContent = 'No pudimos verificar tu correo';
+		message.textContent = text;
+		message.className = 'error';
+		retry.hidden = false;
+	};
+
+	const token = new URLSearchParams(window.location.search).get('token');
+	// El token no queda en el historial ni en la barra de direcciones
+	if (token) history.replaceState(null, '', '/verify-email');
+
+	if (!token) {
+		fail('El enlace está incompleto. Abrilo de nuevo desde el correo o pedí uno nuevo.');
+	} else {
+		fetch('/api/verify-email', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ token }),
+		})
+			.then(async (response) => {
+				const result = await response.json().catch(() => ({}));
+				if (!response.ok) throw new Error(result.message || 'El enlace no es válido o venció. Pedí uno nuevo.');
+				return result as { message: string; username: string; alreadyVerified: boolean };
+			})
+			.then((result) => {
+				icon.textContent = '✔';
+				title.textContent = result.alreadyVerified ? 'Tu correo ya estaba verificado' : '¡Correo verificado!';
+				message.textContent = `${result.message} Tu usuario es ${result.username}.`;
+				message.className = 'success';
+				ok.hidden = false;
+				if (!result.alreadyVerified) throwConfetti();
+			})
+			.catch((error: Error) => fail(error.message));
+	}
+</script>

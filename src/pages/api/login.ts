@@ -19,7 +19,14 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
 
     const result = await response.json();
     if (!response.ok || !result.access_token) {
-      return json({ message: result.message || 'Usuario o contraseña incorrectos' }, response.status || 401);
+      // EMAIL_NOT_VERIFIED: el widget ofrece reenviar el link a ese correo
+      return json(
+        {
+          message: result.message || 'Usuario o contraseña incorrectos',
+          ...(result.code ? { code: result.code, email: result.email } : {}),
+        },
+        response.status || 401,
+      );
     }
 
     const expiresIn = Number(result.expires_in || 3600);

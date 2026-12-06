@@ -6,8 +6,9 @@ export const runtime = 'nodejs';
 
 // Solo estas rutas se reenvían a la API (/api/v2/account/...)
 const ALLOWED: Record<string, RegExp[]> = {
-  GET: [/^$/, /^payments$/, /^payments\/[0-9a-fA-F-]{36}$/],
-  POST: [/^characters\/[^/]{1,10}\/(reset|add-points|pk-clear|unstuck)$/, /^payments\/checkout$/],
+  GET: [/^$/, /^profile$/, /^payments$/, /^payments\/[0-9a-fA-F-]{36}$/],
+  PATCH: [/^profile$/],
+  POST: [/^characters\/[^/]{1,10}\/(reset|add-points|pk-clear|unstuck)$/, /^payments\/checkout$/, /^password$/, /^email\/verify$/],
 };
 
 const forward: APIRoute = async ({ params, request, cookies, clientAddress }) => {
@@ -32,3 +33,4 @@ const forward: APIRoute = async ({ params, request, cookies, clientAddress }) =>
 
 export const GET = forward;
 export const POST = forward;
+export const PATCH = forward;

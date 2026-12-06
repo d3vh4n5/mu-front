@@ -1,3 +1,4 @@
+import { localTimeSuffix } from './server-clock';
 // Pagos con Mercado Pago: tipos y textos compartidos entre la cuenta, la
 // página de retorno y el panel de admin.
 
@@ -76,11 +77,16 @@ export function methodLabel(method: string | null): string {
  * como UTC (el adaptador de SQL Server trata DATETIME como UTC): se muestran
  * con timeZone UTC para no correrlas.
  */
+/**
+ * Fecha del servidor tal cual (hora oficial del juego) y, si ya se cargó el
+ * reloj del servidor (loadServerClock), la hora local de quien mira entre
+ * paréntesis.
+ */
 export function formatServerDate(value: string | null): string {
   if (!value) return '-';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleString('es-AR', {
+  const server = date.toLocaleString('es-AR', {
     timeZone: 'UTC',
     day: '2-digit',
     month: '2-digit',
@@ -88,6 +94,7 @@ export function formatServerDate(value: string | null): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+  return `${server}${localTimeSuffix(value)}`;
 }
 
 export function formatMoney(amount: number, currency = 'ARS'): string {

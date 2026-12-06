@@ -20,3 +20,35 @@ export function publicForwardHeaders(
   }
   return headers;
 }
+
+/**
+ * Reenvía un POST público (sin sesión) a la API. Saca `captchaToken` del body
+ * y lo manda por header (la API rechaza campos que no conoce).
+ */
+export async function forwardPublicPost(
+  apiPath: string,
+  request: Request,
+  clientAddress: string | undefined,
+  apiUrl: string,
+  apiKey: string,
+): Promise<Response> {
+  try {
+    const { captchaToken, ...body } = ((await request.json()) ?? {}) as Record<string, unknown>;
+    const response = await fetch(`${apiUrl}/api/v2${apiPath}`, {
+      method: 'POST',
+      headers: publicForwardHeaders(apiKey, clientAddress, captchaToken),
+      body: JSON.stringify(body),
+    });
+    const text = await response.text();
+    return new Response(text || '{}', {
+      status: response.status,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  } catch (error) {
+    console.error(error);
+    return new Response(JSON.stringify({ message: 'No se pudo conectar con la API' }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+}

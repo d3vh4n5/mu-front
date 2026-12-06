@@ -14,6 +14,8 @@ const STATIC_PAGES: { path: string; changefreq: string; priority: string }[] = [
   { path: '/help/skills', changefreq: 'yearly', priority: '0.4' },
   { path: '/vip', changefreq: 'monthly', priority: '0.6' },
   { path: '/terms', changefreq: 'yearly', priority: '0.3' },
+  { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
+  { path: '/arrepentimiento', changefreq: 'yearly', priority: '0.3' },
 ];
 
 const MAX_NEWS_PAGES = 10; // 50 por página (máximo de la API)

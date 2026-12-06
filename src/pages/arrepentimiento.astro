@@ -1,0 +1,205 @@
+---
+import Main from '../components/Main.astro';
+import Layout from '../layouts/Layout.astro';
+import Captcha from '../components/Captcha.astro';
+import { config } from '../constants/config';
+import { legal } from '../constants/legal';
+---
+
+<Layout heading={{ eyebrow: "Tus derechos", title: "Botón de arrepentimiento", lead: `Podés arrepentirte de una compra dentro de los ${legal.withdrawalDays} días corridos, sin dar motivo.` }} title="Botón de arrepentimiento" description={`Botón de arrepentimiento de ${config.project.alias}: pedí la devolución de una compra de VIP dentro de los ${legal.withdrawalDays} días.`}>
+	<Main>
+		<div class="container">
+			<section class="form-card">
+				<div class="info">
+					<p>Si compraste un VIP y te arrepentiste, completá este formulario dentro de los <strong>{legal.withdrawalDays} días corridos</strong> desde que se acreditó. No hace falta que inicies sesión ni que expliques el motivo.</p>
+					<ul>
+						<li>En el momento te damos un <strong>código de seguimiento</strong>, y también te lo mandamos por correo.</li>
+						<li>Te devolvemos el total por Mercado Pago, el mismo medio con el que pagaste.</li>
+						<li>Se quitan de la cuenta los días de VIP de esa compra.</li>
+					</ul>
+				</div>
+
+				<div id="withdrawalDone" class="done" hidden tabindex="-1">
+					<p class="done-label">Tu código de seguimiento</p>
+					<p id="withdrawalCode" class="done-code"></p>
+					<p>Guardalo: identifica tu pedido. Te lo mandamos también por correo y te vamos a responder a esa misma dirección.</p>
+				</div>
+
+				<div id="withdrawalMessage" role="status" aria-live="polite"></div>
+				<form id="withdrawalForm" novalidate>
+					<div class="input-group">
+						<label for="wEmail">Correo electrónico</label>
+						<input id="wEmail" type="email" maxlength="100" autocomplete="email" required>
+						<small>Donde te vamos a responder. Mejor si es el de tu cuenta o el que usaste en Mercado Pago.</small>
+					</div>
+					<div class="input-group">
+						<label for="wAccount">Cuenta del juego <span class="optional">(si la sabés)</span></label>
+						<input id="wAccount" type="text" maxlength="10" autocomplete="username">
+					</div>
+					<div class="input-group">
+						<label for="wOperation">N.º de operación de Mercado Pago <span class="optional">(si lo tenés)</span></label>
+						<input id="wOperation" type="text" maxlength="30" inputmode="numeric">
+						<small>Figura en el comprobante y en el mail de Mercado Pago. Nos ayuda a encontrar el pago más rápido.</small>
+					</div>
+					<div class="input-group">
+						<label for="wMessage">Comentario <span class="optional">(opcional)</span></label>
+						<textarea id="wMessage" rows="4" maxlength="1000"></textarea>
+					</div>
+					<Captcha />
+					<button type="submit" class="btn primary" id="withdrawalSubmit">Enviar pedido de arrepentimiento</button>
+				</form>
+				<p class="help">¿Problemas con el formulario? Escribinos a <a href={`mailto:${config.contact.email}`}>{config.contact.email}</a>. Ver también los <a href="/terms">términos y condiciones</a>.</p>
+			</section>
+		</div>
+	</Main>
+</Layout>
+
+<style>
+	.container {
+		width: 100%;
+	}
+
+	.info {
+		line-height: 1.6;
+	}
+
+	.info ul {
+		padding-left: 20px;
+	}
+
+	.input-group {
+		margin-bottom: 16px;
+	}
+
+	small {
+		display: block;
+		margin-top: 5px;
+		font-size: 11px;
+		opacity: 0.8;
+	}
+
+	.optional {
+		font-weight: 400;
+		opacity: 0.75;
+	}
+
+	.primary {
+		width: 100%;
+	}
+
+	#withdrawalMessage:empty {
+		display: none;
+	}
+
+	#withdrawalMessage {
+		margin-bottom: 14px;
+		text-align: center;
+	}
+
+	.done {
+		margin-bottom: 16px;
+		padding: 14px;
+		border: 1px solid var(--color-danger);
+		border-radius: 6px;
+		background: rgba(255, 165, 0, 0.1);
+		text-align: center;
+	}
+
+	.done[hidden] {
+		display: none;
+	}
+
+	.done:focus {
+		outline: none;
+	}
+
+	.done-label {
+		margin: 0;
+		font-size: 12px;
+		text-transform: uppercase;
+		letter-spacing: 1px;
+	}
+
+	.done-code {
+		margin: 6px 0;
+		color: var(--color-danger);
+		font-family: Consolas, 'Courier New', monospace;
+		font-size: 24px;
+		font-weight: 700;
+		letter-spacing: 2px;
+	}
+
+	.help {
+		margin-bottom: 0;
+		font-size: 12px;
+		text-align: center;
+	}
+
+	.help a {
+		color: var(--color-danger);
+	}
+</style>
+
+<script>
+	import { CAPTCHA_PENDING, readCaptcha, resetCaptcha } from '@/lib/client/captcha';
+
+	const form = document.getElementById('withdrawalForm') as HTMLFormElement;
+	const message = document.getElementById('withdrawalMessage')!;
+	const submit = document.getElementById('withdrawalSubmit') as HTMLButtonElement;
+	const done = document.getElementById('withdrawalDone')!;
+	const value = (id: string) => (document.getElementById(id) as HTMLInputElement).value.trim();
+
+	const show = (text: string, className: 'error' | 'success' | '' = '') => {
+		message.textContent = text;
+		message.className = className;
+	};
+
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const email = document.getElementById('wEmail') as HTMLInputElement;
+		if (!email.value.trim() || !email.checkValidity()) {
+			show('Escribí un correo válido para poder responderte.', 'error');
+			email.focus();
+			return;
+		}
+		const captcha = readCaptcha(form);
+		if (captcha.enabled && !captcha.token) {
+			show(CAPTCHA_PENDING, 'error');
+			return;
+		}
+
+		submit.disabled = true;
+		show('Enviando...');
+		const body: Record<string, string> = { email: email.value.trim() };
+		if (value('wAccount')) body.account = value('wAccount');
+		if (value('wOperation')) body.operation = value('wOperation');
+		if (value('wMessage')) body.message = value('wMessage');
+
+		try {
+			const response = await fetch('/api/withdrawal', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ ...body, captchaToken: captcha.token }),
+			});
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok || !result.code) {
+				const text = Array.isArray(result.message) ? result.message[0] : result.message;
+				throw new Error(
+					response.status === 429
+						? 'Ya enviaste varios pedidos. Esperá unos minutos o escribinos por correo.'
+						: text || 'No se pudo enviar el pedido.',
+				);
+			}
+			document.getElementById('withdrawalCode')!.textContent = result.code;
+			done.hidden = false;
+			form.hidden = true;
+			show('');
+			done.focus();
+		} catch (error) {
+			show(error instanceof Error ? error.message : 'No se pudo conectar con el servidor.', 'error');
+			resetCaptcha(form);
+		} finally {
+			submit.disabled = false;
+		}
+	});
+</script>

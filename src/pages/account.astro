@@ -2,6 +2,8 @@
 import Main from '../components/Main.astro';
 import Layout from '../layouts/Layout.astro';
 import PageHeading from '../components/PageHeading.astro';
+import CountrySelect from '../components/CountrySelect.astro';
+import PhoneInput from '../components/PhoneInput.astro';
 
 const commands = [
   ['/reset', 'Reiniciar el personaje'],
@@ -55,6 +57,7 @@ const commands = [
             Personajes <span id="charCount" class="tab-count"></span>
           </button>
           <button type="button" role="tab" class="account-tab" id="tab-pagos" data-tab="pagos" aria-controls="pagos" aria-selected="false" tabindex="-1">Mis pagos</button>
+          <button type="button" role="tab" class="account-tab" id="tab-datos" data-tab="datos" aria-controls="datos" aria-selected="false" tabindex="-1">Mis datos</button>
           <button type="button" role="tab" class="account-tab" id="tab-ayuda" data-tab="ayuda" aria-controls="ayuda" aria-selected="false" tabindex="-1">Ayuda y soporte</button>
         </div>
 
@@ -79,6 +82,69 @@ const commands = [
             Los pagos se actualizan solos al abrir esta sección. Si pagaste y después de unos minutos el VIP no aparece,
             enviá un ticket con el N.º de operación: está en el comprobante y en el mail que te manda Mercado Pago.
             Si estás conectado al juego, el VIP se aplica al volver a ingresar.
+          </p>
+        </section>
+
+        <section id="datos" class="tab-panel panel" role="tabpanel" aria-labelledby="tab-datos" data-panel="datos" hidden>
+          <div class="panel-bar">
+            <h2>Mis datos</h2>
+          </div>
+          <p id="profileNotice" class="profile-notice" hidden>
+            Completá tu país y tu celular: nos ayudan a verificar tu identidad si alguna vez tenés que recuperar la cuenta.
+          </p>
+          <form id="profileForm" class="profile-form" novalidate>
+            <div class="input-group">
+              <label for="profileName">Nombre y apellido</label>
+              <input id="profileName" type="text" minlength="3" maxlength="100" autocomplete="name" required>
+            </div>
+            <div class="input-group">
+              <div class="label-row">
+                <label for="profileEmail">Correo electrónico</label>
+                <span id="emailStatus" class="verify-badge"></span>
+              </div>
+              <input id="profileEmail" type="email" readonly>
+              <div id="emailVerifyBox" class="verify-box" hidden>
+                <button type="button" class="link-button" id="emailVerifyButton">Enviarme el enlace de verificación</button>
+                <span id="emailVerifyMessage" role="status" aria-live="polite"></span>
+              </div>
+              <small>Para cambiar el correo, escribinos desde la dirección actual (pestaña Ayuda y soporte).</small>
+            </div>
+            <CountrySelect id="profileCountry" label="País donde vivís" />
+            <div class="phone-status-row">
+              <span class="field-label">Estado del celular</span>
+              <span id="phoneStatus" class="verify-badge pending">Sin verificar</span>
+            </div>
+            <PhoneInput id="profilePhone" />
+            <div class="consent">
+              <input type="checkbox" id="profileMarketing">
+              <label for="profileMarketing">Quiero recibir novedades, eventos y promociones por WhatsApp y correo.</label>
+            </div>
+            <small id="profileMarketingInfo" class="consent-info"></small>
+            <button type="submit" class="btn" id="profileSave">Guardar cambios</button>
+            <p id="profileMessage" class="message" role="status" aria-live="polite"></p>
+          </form>
+          <form id="passwordForm" class="profile-form password-form" novalidate>
+            <h3>Cambiar contraseña</h3>
+            <div class="input-group">
+              <label for="currentPassword">Contraseña actual</label>
+              <input id="currentPassword" type="password" maxlength="10" autocomplete="current-password" required>
+            </div>
+            <div class="input-group">
+              <label for="newPassword">Contraseña nueva</label>
+              <input id="newPassword" type="password" minlength="6" maxlength="10" autocomplete="new-password" placeholder="De 6 a 10 letras o números" required>
+              <small>Solo letras y números. Es la misma para el juego y la web.</small>
+            </div>
+            <div class="input-group">
+              <label for="newPasswordConfirm">Repetí la contraseña nueva</label>
+              <input id="newPasswordConfirm" type="password" maxlength="10" autocomplete="new-password" required>
+            </div>
+            <label class="show-passwords"><input type="checkbox" id="showPasswords"> Mostrar contraseñas</label>
+            <button type="submit" class="btn" id="passwordSave">Cambiar contraseña</button>
+            <p id="passwordMessage" class="message" role="status" aria-live="polite"></p>
+          </form>
+
+          <p class="note-muted">
+            Tus datos se usan según la <a href="/privacy">política de privacidad</a>. Para pedir una copia o borrar tu cuenta, escribinos.
           </p>
         </section>
 
@@ -219,6 +285,28 @@ const commands = [
 
   .panel-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
   .panel-bar h2 { margin: 0; }
+  .profile-form { max-width: 460px; }
+  .profile-form .input-group { margin-bottom: 16px; }
+  .profile-form small { display: block; margin-top: 5px; font-size: 11px; opacity: 0.8; }
+  .profile-notice { padding: 10px 12px; border: 1px solid var(--color-danger); border-radius: 6px; background: rgba(255, 165, 0, 0.1); }
+  .profile-notice[hidden] { display: none; }
+  .consent { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 4px; }
+  .consent input { width: auto; margin: 3px 0 0; flex: 0 0 auto; }
+  .consent label { margin: 0; font-weight: 400; font-size: 13px; line-height: 1.5; }
+  .consent-info { margin-bottom: 14px; }
+  .label-row, .phone-status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .label-row label, .phone-status-row .field-label { margin: 0; }
+  .phone-status-row { margin-bottom: 4px; }
+  .verify-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 3px; }
+  .verify-badge:empty { display: none; }
+  .verify-badge.ok { color: var(--color-succes); }
+  .verify-badge.pending { color: #e0b000; }
+  .verify-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 12px; }
+  .verify-box[hidden] { display: none; }
+  .password-form { margin-top: 26px; padding-top: 18px; border-top: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); }
+  .password-form h3 { margin: 0 0 14px; font-size: 14px; color: var(--color-danger); text-align: left; background: none; }
+  .show-passwords { display: flex !important; align-items: center; gap: 6px; font-weight: 400 !important; font-size: 12px !important; margin-bottom: 12px !important; }
+  .show-passwords input { width: auto; margin: 0; }
   .link-button {
     border: 0; padding: 0; background: none; color: var(--fg);
     font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer;
@@ -373,6 +461,9 @@ const commands = [
 
 <script>
   import { getSession } from '../lib/client/session';
+  import { loadServerClock } from '../lib/client/server-clock';
+  import { countryPicker } from '../lib/client/country-picker';
+  import { phoneInput } from '../lib/client/phone-input';
   import { config } from '../constants/config';
   import {
     STATUS_LABELS,
@@ -712,7 +803,11 @@ const commands = [
   async function loadPayments(append = false) {
     try {
       const offset = append ? payments.length : 0;
-      const data = await api<{ items: Payment[]; total: number }>(`/payments?limit=${PAGE}&offset=${offset}`);
+      // El reloj del servidor agrega "(hora local: ...)" a las fechas
+      const [data] = await Promise.all([
+        api<{ items: Payment[]; total: number }>(`/payments?limit=${PAGE}&offset=${offset}`),
+        loadServerClock(),
+      ]);
       payments = append ? [...payments, ...data.items] : data.items;
       paymentsTotal = data.total;
       setMessage(paymentsMessage, '');
@@ -727,9 +822,161 @@ const commands = [
   $('refreshPayments')?.addEventListener('click', () => loadPayments());
 
   // ------------------------------------------------------------ pestañas
+  // ------------------------------------------------------------ Mis datos
+  type Profile = {
+    username: string;
+    name: string;
+    email: string;
+    country: string | null;
+    phone: string | null;
+    marketingOptIn: boolean;
+    marketingUpdatedAt: string | null;
+    emailVerified: boolean;
+    phoneVerified: boolean;
+  };
+
+  const profileForm = $<HTMLFormElement>('profileForm');
+  const profileMessage = $('profileMessage');
+  const profileName = $<HTMLInputElement>('profileName');
+  const profileMarketing = $<HTMLInputElement>('profileMarketing');
+  const profileCountry = () => countryPicker($('profileCountry')!);
+  const profilePhone = () => phoneInput($('profilePhone')!);
+
+  function renderProfile(profile: Profile) {
+    if (profileName) profileName.value = profile.name;
+    const email = $<HTMLInputElement>('profileEmail');
+    if (email) email.value = profile.email;
+    profileCountry().setValue(profile.country ?? 'AR', false);
+    profilePhone().setValue(profile.phone);
+    if (profileMarketing) profileMarketing.checked = profile.marketingOptIn;
+    const info = $('profileMarketingInfo');
+    if (info) {
+      info.textContent = profile.marketingUpdatedAt
+        ? `${profile.marketingOptIn ? 'Aceptado' : 'Rechazado'} el ${new Date(profile.marketingUpdatedAt).toLocaleDateString('es-AR')}. Podés cambiarlo cuando quieras.`
+        : 'Es opcional y podés cambiarlo cuando quieras.';
+    }
+    $('profileNotice')?.toggleAttribute('hidden', Boolean(profile.country && profile.phone));
+
+    const emailStatus = $('emailStatus');
+    if (emailStatus) {
+      emailStatus.textContent = profile.emailVerified ? 'Verificado' : 'Sin verificar';
+      emailStatus.className = `verify-badge ${profile.emailVerified ? 'ok' : 'pending'}`;
+    }
+    $('emailVerifyBox')?.toggleAttribute('hidden', profile.emailVerified);
+    const phoneStatus = $('phoneStatus');
+    if (phoneStatus) {
+      phoneStatus.textContent = profile.phoneVerified ? 'Verificado' : 'Sin verificar';
+      phoneStatus.className = `verify-badge ${profile.phoneVerified ? 'ok' : 'pending'}`;
+    }
+  }
+
+  $('emailVerifyButton')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    const output = $('emailVerifyMessage');
+    button.disabled = true;
+    if (output) output.textContent = 'Enviando...';
+    try {
+      const result = await api<{ message: string }>('/email/verify', { method: 'POST', body: {} });
+      if (output) output.textContent = result.message;
+    } catch (error) {
+      if (output) output.textContent = (error as Error).message;
+    } finally {
+      // Evita mandar varios seguidos
+      setTimeout(() => (button.disabled = false), 60_000);
+    }
+  });
+
+  // ------------------------------------------------------------ contraseña
+  const passwordForm = $<HTMLFormElement>('passwordForm');
+  const passwordMessage = $('passwordMessage');
+  const passwordFields = ['currentPassword', 'newPassword', 'newPasswordConfirm'].map((id) => $<HTMLInputElement>(id)!);
+
+  $<HTMLInputElement>('showPasswords')?.addEventListener('change', (event) => {
+    const show = (event.currentTarget as HTMLInputElement).checked;
+    passwordFields.forEach((field) => (field.type = show ? 'text' : 'password'));
+  });
+
+  passwordForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const [current, next, confirm] = passwordFields;
+    if (!current.value) {
+      setMessage(passwordMessage, 'Escribí tu contraseña actual.', 'error');
+      current.focus();
+      return;
+    }
+    if (!/^[A-Za-z0-9]{6,10}$/.test(next.value)) {
+      setMessage(passwordMessage, 'La contraseña nueva debe tener de 6 a 10 letras o números (sin símbolos, tildes ni ñ).', 'error');
+      next.focus();
+      return;
+    }
+    if (next.value !== confirm.value) {
+      setMessage(passwordMessage, 'Las contraseñas nuevas no coinciden.', 'error');
+      confirm.focus();
+      return;
+    }
+    const save = $<HTMLButtonElement>('passwordSave');
+    if (save) save.disabled = true;
+    setMessage(passwordMessage, 'Cambiando...');
+    try {
+      const result = await api<{ message: string }>('/password', {
+        method: 'POST',
+        body: { currentPassword: current.value, newPassword: next.value },
+      });
+      passwordForm.reset();
+      passwordFields.forEach((field) => (field.type = 'password'));
+      setMessage(passwordMessage, result.message, 'success');
+    } catch (error) {
+      setMessage(passwordMessage, (error as Error).message, 'error');
+    } finally {
+      if (save) save.disabled = false;
+    }
+  });
+
+  async function loadProfile() {
+    setMessage(profileMessage, 'Cargando...');
+    try {
+      renderProfile(await api<Profile>('/profile'));
+      setMessage(profileMessage, '');
+    } catch (error) {
+      profileLoaded = false;
+      setMessage(profileMessage, (error as Error).message, 'error');
+    }
+  }
+
+  profileForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const phone = profilePhone().update(true);
+    if (!phone.valid && !phone.empty) {
+      setMessage(profileMessage, phone.message, 'error');
+      return;
+    }
+    if (profileMarketing?.checked && !phone.valid) {
+      setMessage(profileMessage, 'Cargá tu celular para recibir promociones.', 'error');
+      return;
+    }
+    const save = $<HTMLButtonElement>('profileSave');
+    if (save) save.disabled = true;
+    setMessage(profileMessage, 'Guardando...');
+    try {
+      const body: Record<string, unknown> = {
+        name: profileName?.value.trim().replace(/\s+/g, ' '),
+        country: profileCountry().value,
+        marketingOptIn: Boolean(profileMarketing?.checked),
+      };
+      if (phone.valid) body.phone = phone.e164;
+      renderProfile(await api<Profile>('/profile', { method: 'PATCH', body }));
+      setMessage(profileMessage, 'Tus datos se guardaron.', 'success');
+    } catch (error) {
+      setMessage(profileMessage, (error as Error).message, 'error');
+    } finally {
+      if (save) save.disabled = false;
+    }
+  });
+
   // El hash elige la pestaña (#pagos lo usan los mails y la página de pago)
-  const TABS = ['personajes', 'pagos', 'ayuda'];
+  const TABS = ['personajes', 'pagos', 'datos', 'ayuda'];
   let paymentsLoaded = false;
+  let profileLoaded = false;
 
   function showTab(name: string, updateHash = true) {
     if (!TABS.includes(name)) name = 'personajes';
@@ -745,6 +992,10 @@ const commands = [
     if (name === 'pagos' && !paymentsLoaded) {
       paymentsLoaded = true;
       loadPayments();
+    }
+    if (name === 'datos' && !profileLoaded) {
+      profileLoaded = true;
+      loadProfile();
     }
   }
 

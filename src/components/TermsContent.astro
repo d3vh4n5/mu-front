@@ -1,48 +1,86 @@
+---
+import { config } from '../constants/config';
+import { legal } from '../constants/legal';
+
+const alias = config.project.alias;
+const email = config.contact.email;
+---
 <div class="terms-content">
-	<p class="terms-intro">Al crear una cuenta o utilizar MU Campana declaras que leíste, comprendiste y aceptas estas condiciones. El incumplimiento puede provocar advertencias, suspensión temporal, bloqueo o eliminación de la cuenta, según la gravedad del caso.</p>
+	<p class="terms-intro">{alias} es un servidor privado y no oficial de MU Online, hecho por y para la comunidad. Al crear una cuenta o usar el servicio declarás que leíste, entendiste y aceptás estas condiciones y la <a href="/privacy">política de privacidad</a>. Si no estás de acuerdo, no uses el servicio.</p>
+	<p class="terms-version">Última actualización: {legal.updatedAt}.</p>
 
-	<h3>1. Conducta de la comunidad</h3>
+	<h3>1. Quién puede usar el servicio</h3>
 	<ul>
-		<li>Debes tratar con respeto a los demás jugadores y al staff. Se prohíben el acoso, las amenazas, la discriminación, el racismo, el lenguaje de odio, la conducta sexual inapropiada y cualquier comportamiento dañino.</li>
-		<li>No se permiten nombres de usuario, nombres de personajes, guilds o mensajes ofensivos, discriminatorios, ilegales o que suplanten al staff o a otros jugadores.</li>
-		<li>Cada jugador es responsable de todos los actos realizados desde sus cuentas, incluso si otra persona obtuvo acceso a ellas.</li>
+		<li>Podés crear una cuenta desde los 13 años. Si sos menor de 18, necesitás la autorización de tu madre, padre o tutor para usar el servicio y, sobre todo, para hacer cualquier pago.</li>
+		<li>Cada cuenta es personal. Tenés que dar datos verdaderos (nombre y apellido, correo, país y celular) y mantenerlos actualizados desde <a href="/account">Mi cuenta</a>.</li>
+		<li>Para entrar al juego tenés que verificar tu correo con el enlace que te mandamos al registrarte. Una cuenta sin verificar no puede jugar.</li>
 	</ul>
 
-	<h3>2. Cliente y aplicaciones externas</h3>
+	<h3>2. Conducta de la comunidad</h3>
 	<ul>
-		<li>Está prohibido modificar, editar, descompilar, alterar o distribuir el cliente, sus archivos o sus recursos sin autorización expresa del staff.</li>
-		<li>Está prohibido utilizar cheats, bots, macros no autorizadas, inyectores, auto-clickers, herramientas de packet editing o cualquier aplicación externa que altere, automatice o dé una ventaja indebida en el juego.</li>
-		<li>No debes aprovechar bugs, vulnerabilidades o errores del sistema. Debes reportarlos al staff y no compartirlos para obtener una ventaja.</li>
+		<li>Tenés que tratar con respeto a los demás jugadores y al staff. Se prohíben el acoso, las amenazas, la discriminación, el racismo, el lenguaje de odio, la conducta sexual inapropiada y cualquier comportamiento dañino.</li>
+		<li>No se permiten nombres de usuario, de personajes o de guilds, ni mensajes, que sean ofensivos, discriminatorios, ilegales o que suplanten al staff o a otros jugadores.</li>
+		<li>Sos responsable de lo que se haga desde tu cuenta, incluso si otra persona consiguió acceso a ella.</li>
 	</ul>
 
-	<h3>3. Cuentas y seguridad</h3>
+	<h3>3. Cliente y aplicaciones externas</h3>
 	<ul>
-		<li>El jugador es el único responsable de mantener en secreto sus credenciales, utilizar un correo real y proteger sus dispositivos. No compartas tu contraseña ni permitas que terceros usen tu cuenta.</li>
-		<li>Está prohibido vender, comprar, alquilar, intercambiar, regalar o transferir cuentas. Las cuentas son creadas para uso personal dentro de MU Campana y no pueden ser objeto de comercio.</li>
-		<li>La cuenta, sus personajes, nombres, progreso, objetos, monedas virtuales y demás elementos del servicio pertenecen al servidor y se otorgan únicamente como un permiso de uso revocable. El jugador no adquiere propiedad sobre ellos.</li>
+		<li>Está prohibido modificar, descompilar, alterar o redistribuir el cliente, sus archivos o sus recursos sin autorización del staff.</li>
+		<li>Está prohibido usar cheats, bots, macros no autorizadas, inyectores, auto-clickers, editores de paquetes o cualquier programa externo que altere o automatice el juego o dé una ventaja indebida.</li>
+		<li>No debés aprovechar bugs ni errores del sistema. Reportalos al staff y no los compartas para sacar ventaja.</li>
 	</ul>
 
-	<h3>4. Donaciones y beneficios VIP</h3>
+	<h3>4. Cuentas y seguridad</h3>
 	<ul>
-		<li>El juego es gratuito. Cualquier donación o gasto dentro de la aplicación es completamente voluntario y no es necesario para jugar.</li>
-		<li>Una donación no constituye la compra de una cuenta, personaje, objeto, moneda virtual, rango ni parte del servidor. Tampoco garantiza la permanencia de la cuenta, la disponibilidad del servicio, un resultado dentro del juego o la conservación de un beneficio.</li>
-		<li>Los beneficios VIP, si fueran ofrecidos, son beneficios de uso sujetos a estas condiciones. No otorgan propiedad sobre cuentas, objetos o contenido y pueden modificarse, suspenderse o finalizarse cuando sea necesario.</li>
-		<li>Las donaciones no otorgan permiso para incumplir las reglas y no impiden que una cuenta sea sancionada por conducta indebida.</li>
-		<li>Los pagos se procesan a través de Mercado Pago. El servidor no recibe ni guarda los datos de tu tarjeta. El VIP se acredita automáticamente a la cuenta con la que iniciaste la compra cuando Mercado Pago confirma el pago; revisá que sea la cuenta correcta antes de pagar.</li>
-		<li>Si un pago es reembolsado o desconocido ante Mercado Pago o el emisor de la tarjeta (contracargo), se quitan los días de VIP correspondientes. Desconocer un pago que sí realizaste puede derivar además en la suspensión de la cuenta.</li>
-		<li>Si pagaste y el VIP no se acreditó, envía un ticket desde tu cuenta con el número de operación de Mercado Pago para que lo revisemos.</li>
+		<li>Cuidá tu contraseña y tu correo. No compartas tu contraseña con nadie: el staff nunca te la va a pedir.</li>
+		<li>Está prohibido vender, comprar, alquilar, intercambiar o transferir cuentas, personajes, objetos o monedas del juego por dinero o bienes fuera del juego.</li>
+		<li>Los personajes, objetos, monedas virtuales y demás contenido del juego no tienen valor fuera del servicio: se te dan como un permiso de uso personal. No son de tu propiedad ni se pueden canjear por dinero.</li>
+		<li>Para recuperar una cuenta podemos pedirte que confirmes tus datos (correo, nombre y apellido, celular o comprobantes de pago).</li>
 	</ul>
 
-	<h3>5. Moderación y disponibilidad</h3>
+	<h3>5. Beneficios VIP y pagos</h3>
 	<ul>
-		<li>El staff puede investigar reportes, revisar la actividad relacionada con el servicio y aplicar sanciones a cualquier incumplimiento de estas condiciones, del reglamento o de una conducta que perjudique a la comunidad.</li>
-		<li>El staff puede actuar según la gravedad, reincidencia, evidencia disponible y antecedentes de cada caso. Las sanciones pueden aplicarse aunque una conducta no esté descrita literalmente en un ejemplo.</li>
-		<li>El servidor puede requerir mantenimiento, actualizaciones, cambios de balance o modificaciones de contenido. No se garantiza disponibilidad permanente, ausencia de errores ni conservación indefinida del progreso.</li>
+		<li>El juego es gratis y se puede jugar completo sin pagar. Los beneficios VIP son opcionales: con tu pago ayudás a mantener el servidor y, a cambio, tu cuenta recibe los beneficios del plan elegido durante los días indicados.</li>
+		<li>Los precios están en pesos argentinos e incluyen los impuestos que correspondan. Los pagos se procesan con Mercado Pago: el servidor no recibe ni guarda los datos de tu tarjeta.</li>
+		<li>El VIP se acredita automáticamente a la cuenta con la que iniciaste la compra cuando Mercado Pago confirma el pago. Revisá que sea la cuenta correcta antes de pagar. El VIP no se puede pasar a otra cuenta ni canjear por dinero.</li>
+		<li>Si pagaste y el VIP no se acreditó, enviá un ticket desde <a href="/account">Mi cuenta</a> con el número de operación de Mercado Pago y lo revisamos.</li>
+		<li>Podemos cambiar los planes y precios para compras futuras. Un VIP ya pagado mantiene sus beneficios hasta que vence, salvo ajustes de balance o de seguridad necesarios para el juego. Si uno de esos ajustes te perjudica de forma importante, podés pedir el reembolso proporcional de los días que te falten.</li>
+		<li>Si el servidor tuviera que cerrar definitivamente, dejaremos de cobrar VIP en ese momento y devolveremos, a pedido, la parte proporcional de los días de VIP pagados que no se hayan usado.</li>
+		<li>Si un pago se reembolsa o se desconoce ante Mercado Pago o el emisor de la tarjeta (contracargo), se quitan los días de VIP de ese pago. Desconocer un pago que sí hiciste puede llevar a la suspensión de la cuenta.</li>
+		<li>Pagar no da permiso para incumplir las reglas. Si la cuenta es sancionada por incumplir estas condiciones, no corresponde reembolso por los días de VIP que se pierdan.</li>
 	</ul>
 
-	<h3>6. Datos y aceptación</h3>
-	<p>Debes proporcionar información verdadera y mantenerla actualizada. El correo se utiliza para el registro, el envío de credenciales y la recuperación de la cuenta. Al registrarte aceptas que estos datos sean tratados para operar y proteger el servicio, de acuerdo con la normativa aplicable.</p>
-	<p>Estas condiciones pueden actualizarse para reflejar cambios del servidor, de la comunidad o de la normativa aplicable. La versión vigente será la publicada en esta página. Si no estás de acuerdo con una actualización, debes dejar de utilizar el servicio.</p>
+	<h3>6. Derecho de arrepentimiento</h3>
+	<ul>
+		<li>Podés arrepentirte de una compra dentro de los {legal.withdrawalDays} días corridos desde que se acreditó, sin dar ningún motivo y sin costo (Ley 24.240, art. 34).</li>
+		<li>Pedilo desde el <a href="/arrepentimiento">Botón de arrepentimiento</a>, que está al pie de todas las páginas. No necesitás iniciar sesión. En el momento te damos un código de seguimiento y también te lo mandamos por correo.</li>
+		<li>Te devolvemos el total por el mismo medio de pago (Mercado Pago) y se quitan los días de VIP de esa compra.</li>
+	</ul>
+
+	<h3>7. Moderación y disponibilidad</h3>
+	<ul>
+		<li>El staff puede investigar reportes, revisar la actividad de las cuentas en el servicio y aplicar sanciones (advertencias, suspensiones, bloqueos o eliminación de la cuenta) según la gravedad, la reincidencia y la evidencia de cada caso, aunque la conducta no esté descripta literalmente en estas condiciones.</li>
+		<li>El servidor puede necesitar mantenimiento, actualizaciones o cambios de balance y de contenido. Hacemos lo posible para que funcione bien, pero no podemos garantizar que esté siempre disponible ni libre de errores.</li>
+	</ul>
+
+	<h3>8. Marcas y propiedad intelectual</h3>
+	<ul>
+		<li>MU Online y sus marcas, gráficos, personajes y demás contenido pertenecen a Webzen Inc. y a sus licenciantes. {alias} es un proyecto independiente de la comunidad: <strong>no está afiliado, patrocinado ni autorizado por Webzen</strong>.</li>
+		<li>Si sos titular de algún derecho y considerás que algo de este sitio o del servidor te afecta, escribinos a <a href={`mailto:${email}`}>{email}</a> y lo revisamos de inmediato.</li>
+	</ul>
+
+	<h3>9. Datos personales y comunicaciones</h3>
+	<ul>
+		<li>Tratamos tus datos según la Ley 25.326 de Protección de Datos Personales y nuestra <a href="/privacy">política de privacidad</a>, donde explicamos qué datos pedimos, para qué y cómo ejercer tus derechos.</li>
+		<li>Usamos tu correo para cosas necesarias del servicio: verificar la cuenta, recuperarla y avisarte de tus pagos.</li>
+		<li>Solo te mandamos novedades y promociones por WhatsApp o correo si lo aceptaste. Es opcional y podés darte de baja cuando quieras desde <a href="/account">Mi cuenta</a>, respondiendo BAJA en WhatsApp o escribiéndonos.</li>
+	</ul>
+
+	<h3>10. Cambios en estas condiciones</h3>
+	<p>Podemos actualizar estas condiciones para reflejar cambios del servidor, de la comunidad o de la ley. La versión vigente es la publicada en esta página, con su fecha. Si el cambio es importante, te avisamos por correo antes de que entre en vigencia. Los pagos ya hechos se rigen por las condiciones vigentes al momento de la compra.</p>
+
+	<h3>11. Contacto y reclamos</h3>
+	<p>Para consultas o reclamos escribinos a <a href={`mailto:${email}`}>{email}</a>. Estas condiciones se rigen por las leyes de la República Argentina. Nada de lo que dicen limita los derechos que te da la Ley 24.240 de Defensa del Consumidor: también podés hacer tu reclamo ante la autoridad de defensa del consumidor de tu jurisdicción o en <a href="https://www.argentina.gob.ar/produccion/defensadelconsumidor" target="_blank" rel="noopener">Defensa del Consumidor</a>.</p>
 </div>
 
 <style>
@@ -65,5 +103,14 @@
 
 	.terms-content li {
 		margin-bottom: 8px;
+	}
+
+	.terms-content a {
+		color: var(--color-danger);
+	}
+
+	.terms-version {
+		font-size: 12px;
+		opacity: 0.8;
 	}
 </style>

@@ -1,0 +1,161 @@
+---
+/**
+ * Desplegable de países con bandera y buscador. La lógica está en
+ * src/lib/client/country-picker.ts; lo usan CountrySelect y PhoneInput.
+ */
+interface Props {
+	id: string;
+	name: string;
+	label: string;
+	value?: string;
+	showDial?: boolean;
+	labelledBy?: string;
+}
+const { id, name, label, value = 'AR', showDial = false, labelledBy } = Astro.props;
+---
+<div class:list={['country-picker', { compact: showDial }]} id={id} data-country-picker data-show-dial={String(showDial)} data-label={label}>
+	<button type="button" class="picker-trigger" data-trigger aria-haspopup="listbox" aria-expanded="false" aria-labelledby={labelledBy}>
+		<img data-flag alt="" width="22" height="16" />
+		<span data-label></span>
+		<span class="caret" aria-hidden="true">▾</span>
+	</button>
+	<div class="picker-popup" data-popup hidden>
+		<input type="text" data-search role="combobox" aria-expanded="true" aria-controls={`${id}-list`} aria-autocomplete="list" placeholder="Buscar país o código..." autocomplete="off" aria-label={`Buscar ${label.toLowerCase()}`} />
+		<ul id={`${id}-list`} data-list role="listbox" aria-label={label}></ul>
+	</div>
+	<input type="hidden" name={name} value={value} />
+</div>
+
+<style>
+	.country-picker {
+		position: relative;
+	}
+
+	.picker-trigger {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		box-sizing: border-box;
+		margin: 0;
+		padding: 10px 12px;
+		border: 1px solid rgba(207, 178, 121, 0.28);
+		border-radius: 6px;
+		background: rgba(22, 10, 6, 0.72);
+		color: #f3e8d2;
+		font: inherit;
+		font-size: 14px;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.compact .picker-trigger {
+		width: auto;
+		height: 100%;
+		gap: 6px;
+		padding: 9px 10px;
+		white-space: nowrap;
+	}
+
+	.picker-trigger:hover {
+		border-color: rgba(207, 178, 121, 0.5);
+	}
+
+	.picker-trigger:focus-visible,
+	.picker-trigger[aria-expanded='true'] {
+		outline: none;
+		border-color: var(--color-gold-soft);
+		box-shadow: 0 0 0 3px rgba(120, 30, 10, 0.4);
+	}
+
+	.picker-trigger img {
+		flex: 0 0 auto;
+		border-radius: 2px;
+		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+	}
+
+	.picker-trigger [data-label] {
+		flex: 1;
+	}
+
+	.caret {
+		opacity: 0.7;
+	}
+
+	.picker-popup {
+		position: absolute;
+		z-index: 30;
+		top: calc(100% + 4px);
+		left: 0;
+		width: max(100%, 280px);
+		max-width: calc(100vw - 32px);
+		box-sizing: border-box;
+		padding: 8px;
+		border: 1px solid var(--color-danger);
+		border-radius: 5px;
+		background: #120804;
+		box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7);
+	}
+
+	.picker-popup[hidden] {
+		display: none;
+	}
+
+	.picker-popup input {
+		width: 100%;
+		box-sizing: border-box;
+		margin-bottom: 6px;
+	}
+
+	.picker-popup ul {
+		max-height: 240px;
+		margin: 0;
+		padding: 0;
+		overflow-y: auto;
+		list-style: none;
+	}
+
+	.picker-popup :global(li) {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 7px 8px;
+		border-radius: 3px;
+		font-size: 13px;
+		cursor: pointer;
+	}
+
+	.picker-popup :global(li img) {
+		flex: 0 0 auto;
+		border-radius: 2px;
+	}
+
+	.picker-popup :global(li span) {
+		flex: 1;
+	}
+
+	.picker-popup :global(li small) {
+		margin: 0;
+		opacity: 0.7;
+	}
+
+	.picker-popup :global(li.active),
+	.picker-popup :global(li:hover) {
+		background: rgba(255, 165, 0, 0.16);
+	}
+
+	.picker-popup :global(li[aria-selected='true']) {
+		color: var(--color-danger);
+		font-weight: 700;
+	}
+
+	.picker-popup :global(li.empty) {
+		cursor: default;
+		opacity: 0.7;
+	}
+</style>
+
+<script>
+	import { countryPicker } from '@/lib/client/country-picker';
+	document.querySelectorAll<HTMLElement>('[data-country-picker]').forEach((root) => countryPicker(root));
+</script>

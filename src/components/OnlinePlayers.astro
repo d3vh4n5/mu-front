@@ -1,6 +1,9 @@
 <div id="server-status">
     Server: <span id="status-dot">●</span> 
     <span id="status">Conectando...</span> <span id="user-count"></span>
+    <div id="server-clock" hidden>
+        Hora del servidor: <time id="server-clock-time"></time> <small id="server-clock-zone"></small>
+    </div>
 </div>
 
 <style>
@@ -17,9 +20,26 @@
     #user-count{
         font-weight: 800;
     }
+
+    #server-clock {
+        margin-top: 4px;
+        font-size: 12px;
+        opacity: 0.85;
+    }
+
+    #server-clock[hidden] {
+        display: none;
+    }
+
+    #server-clock-time {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
 </style>
 
 <script>
+import { loadServerClock, utcLabel } from '../lib/client/server-clock';
+
 interface ServerStatusResponse {
     online: number;
     muServer: {
@@ -102,5 +122,32 @@ async function loadServerData(): Promise<void> {
 
 loadServerData();
 setInterval(loadServerData, 30000);
+
+// Reloj del servidor: se consulta una vez y después avanza solo cada segundo
+const clockBox = document.getElementById('server-clock');
+const clockTime = document.getElementById('server-clock-time');
+const clockZone = document.getElementById('server-clock-zone');
+
+async function startServerClock(): Promise<void> {
+    const clock = await loadServerClock();
+    if (!clock || !clockBox || !clockTime || !clockZone) return;
+    const base = Date.parse(clock.serverTime);
+    clockZone.textContent = `(${utcLabel(clock.utcOffsetMinutes)})`;
+    const tick = () => {
+        const now = new Date(base + (Date.now() - clock.receivedAt));
+        // La hora viene como hora de pared del servidor: se muestra "en UTC" para no convertirla
+        clockTime.textContent = now.toLocaleTimeString('es-AR', {
+            timeZone: 'UTC',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+        });
+    };
+    tick();
+    clockBox.hidden = false;
+    setInterval(tick, 1000);
+}
+
+startServerClock();
 
 </script>

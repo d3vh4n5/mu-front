@@ -1,0 +1,159 @@
+---
+import Main from '../components/Main.astro';
+import Layout from '../layouts/Layout.astro';
+import { config } from '../constants/config';
+import { legal } from '../constants/legal';
+
+const alias = config.project.alias;
+const email = config.contact.email;
+const { responsible } = legal;
+const hasResponsible = Boolean(responsible.name);
+---
+
+<Layout heading={{ eyebrow: "Información del servidor", title: "Política de privacidad", lead: "Qué datos pedimos, para qué los usamos y cómo podés controlarlos." }} title="Política de privacidad" description={`Política de privacidad de ${alias}: datos que pedimos, para qué los usamos, con quién los compartimos y cómo ejercer tus derechos (Ley 25.326).`}>
+	<Main>
+		<div class="container">
+			<section class="legal-page">
+				<p class="legal-version">Última actualización: {legal.updatedAt}.</p>
+
+				<h3>1. Quién es responsable de tus datos</h3>
+				{hasResponsible ? (
+					<p>El responsable de la base de datos es {responsible.name}{responsible.taxId && ` (${responsible.taxId})`}{responsible.address && `, con domicilio en ${responsible.address}`}, a cargo de {alias}. Contacto: <a href={`mailto:${email}`}>{email}</a>.</p>
+				) : (
+					<p>El responsable de la base de datos es el equipo a cargo de {alias}. Contacto: <a href={`mailto:${email}`}>{email}</a>.</p>
+				)}
+
+				<h3>2. Qué datos pedimos</h3>
+				<ul>
+					<li><strong>Al registrarte:</strong> nombre de usuario, contraseña, nombre y apellido, correo, país y celular.</li>
+					<li><strong>Tu contraseña</strong> no se guarda en texto: se guarda una huella cifrada que sirve para comprobarla y no para leerla.</li>
+					<li><strong>Al usar el servicio:</strong> datos de tus personajes y de tu actividad en el juego, la dirección IP desde la que te conectás y los registros técnicos de seguridad.</li>
+					<li><strong>Al pagar un VIP:</strong> el número de operación, el monto, el estado del pago y el correo del pagador que nos informa Mercado Pago. Nunca vemos ni guardamos los datos de tu tarjeta.</li>
+					<li><strong>Tus consentimientos:</strong> la versión de los términos que aceptaste y cada vez que aceptás o rechazás recibir promociones (con fecha e IP), para poder demostrarlo.</li>
+				</ul>
+
+				<h3>3. Para qué los usamos</h3>
+				<ul>
+					<li>Crear y operar tu cuenta, verificar tu correo y ayudarte a recuperarla confirmando tu identidad.</li>
+					<li>Procesar tus pagos, acreditar el VIP y cumplir obligaciones contables e impositivas.</li>
+					<li>Proteger el servicio: prevenir fraudes, trampas, abusos y accesos indebidos.</li>
+					<li>Mandarte avisos necesarios del servicio por correo (verificación, recuperación, pagos).</li>
+					<li><strong>Solo si lo aceptaste:</strong> mandarte novedades, eventos y promociones por WhatsApp y correo. Es opcional: no aceptarlo no cambia nada de tu cuenta.</li>
+				</ul>
+				<p>Tratamos tus datos con tu consentimiento y porque son necesarios para darte el servicio que pediste. No los vendemos ni los usamos para otros fines.</p>
+
+				<h3>4. Con quién los compartimos</h3>
+				<p>Solo con los proveedores que necesitamos para funcionar, que los usan únicamente para darnos su servicio:</p>
+				<ul>
+					<li><strong>Mercado Pago</strong>, para procesar los pagos.</li>
+					<li><strong>Brevo</strong>, para enviar los correos.</li>
+					<li><strong>Vercel</strong> y <strong>Cloudflare</strong>, para alojar la web y el captcha que frena a los bots.</li>
+					<li><strong>WhatsApp (Meta)</strong>, solo si aceptaste recibir promociones por ese medio.</li>
+					<li>Autoridades, solo si una ley o una orden judicial nos obliga.</li>
+				</ul>
+				<p>Algunos de estos proveedores guardan datos fuera de Argentina (por ejemplo, en Estados Unidos o la Unión Europea). Al registrarte aceptás esa transferencia, que hacemos solo con proveedores que protegen los datos.</p>
+
+				<h3>5. Cuánto tiempo los guardamos</h3>
+				<ul>
+					<li>Los datos de tu cuenta, mientras la cuenta exista. Si pedís borrarla, eliminamos tus datos personales.</li>
+					<li>Los registros de pagos y de pedidos de arrepentimiento, durante el plazo que exige la ley para la documentación contable e impositiva, aunque borres la cuenta.</li>
+					<li>El registro de consentimientos, mientras tengamos que poder demostrar que nos diste permiso.</li>
+				</ul>
+
+				<h3>6. Tus derechos</h3>
+				<ul>
+					<li>Podés pedir <strong>acceder</strong> a tus datos, <strong>corregirlos</strong>, <strong>actualizarlos</strong> o <strong>borrarlos</strong> escribiendo a <a href={`mailto:${email}`}>{email}</a> desde el correo de tu cuenta. Nombre, país, celular y promociones los cambiás vos mismo desde <a href="/account">Mi cuenta</a>.</li>
+					<li>Respondemos los pedidos de acceso dentro de los 10 días corridos y los de corrección o borrado dentro de los 5 días hábiles, como indica la ley.</li>
+					<li><strong>Baja de promociones:</strong> desde <a href="/account">Mi cuenta</a>, respondiendo BAJA en WhatsApp o escribiéndonos. Es inmediata y gratis.</li>
+				</ul>
+				<p class="legal-notice">El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley N.º 25.326.</p>
+				<p class="legal-notice">La AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley N.º 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales. Más información en <a href="https://www.argentina.gob.ar/aaip" target="_blank" rel="noopener">argentina.gob.ar/aaip</a>.</p>
+
+				<h3>7. Menores de edad</h3>
+				<p>El servicio es para mayores de 13 años. Si sos menor de 18, tu madre, padre o tutor tiene que autorizar el uso y cualquier pago. Si sos adulto responsable de un menor y querés revisar o borrar sus datos, escribinos.</p>
+
+				<h3>8. Seguridad y cookies</h3>
+				<p>Protegemos tus datos con medidas técnicas razonables (conexiones cifradas, contraseñas guardadas como huella y accesos restringidos). Usamos solo las cookies necesarias para mantener tu sesión iniciada y para el captcha; no usamos cookies de publicidad.</p>
+
+				<h3>9. Cambios</h3>
+				<p>Si cambiamos esta política, publicamos la nueva versión con su fecha. Si el cambio es importante, te avisamos por correo.</p>
+
+				<div class="legal-actions">
+					<a class="btn" href="/terms">Términos y condiciones</a>
+					<a class="btn" href="/">Volver al inicio</a>
+				</div>
+			</section>
+		</div>
+	</Main>
+</Layout>
+
+<style>
+	.container {
+		width: 100%;
+	}
+
+	.legal-page {
+		max-width: 760px;
+		margin: 24px auto 0;
+		padding: 22px;
+		border: 1px solid color-mix(in srgb, var(--fg) 35%, transparent);
+		border-radius: 5px;
+		background: var(--bg-transparent);
+		line-height: 1.6;
+	}
+
+	h3 {
+		margin: 22px 0 8px;
+		font-size: 14px;
+		text-align: left;
+		background: none;
+		color: var(--color-danger);
+	}
+
+	ul {
+		padding-left: 20px;
+	}
+
+	li {
+		margin-bottom: 8px;
+	}
+
+	a {
+		color: var(--color-danger);
+	}
+
+	.legal-version {
+		margin-top: 0;
+		font-size: 12px;
+		opacity: 0.8;
+	}
+
+	.legal-notice {
+		font-size: 12px;
+		opacity: 0.85;
+	}
+
+	.legal-actions {
+		display: flex;
+		justify-content: center;
+		gap: 12px;
+		margin-top: 28px;
+		padding-top: 20px;
+		border-top: 1px solid color-mix(in srgb, var(--fg) 35%, transparent);
+	}
+
+	.legal-actions a {
+		color: inherit;
+	}
+
+	@media (max-width: 620px) {
+		.legal-page {
+			padding: 14px;
+		}
+
+		.legal-actions {
+			flex-direction: column;
+			text-align: center;
+		}
+	}
+</style>
