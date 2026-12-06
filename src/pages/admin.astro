@@ -1,41 +1,121 @@
 ---
-import Layout from '../layouts/Layout.astro';
+import { Image } from 'astro:assets';
+import AdminLayout from '../layouts/AdminLayout.astro';
+import logoImg from '../assets/img/logo-campana.png';
+import { config } from '../constants/config';
 import '../assets/styles/ticket-chat.css';
+
+/** Íconos de trazo (24x24) para la navegación lateral. */
+const ICONS: Record<string, string> = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  tickets: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+  online: '<circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>',
+  stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  audit: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+  gm: '<path d="M14.5 5.5 18.5 9.5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10z"/><path d="m12 8 4 4"/>',
+  vip: '<path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  payments: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  benefits: '<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-4-6-1.5S9 9 12 9c3 0 6-.5 6-1.5S14 5 12 9"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
+  updates: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+};
+
+/** Secciones del panel, agrupadas. title y desc van en la barra superior. */
+const NAV: { group: string; items: { id: string; label: string; title: string; desc: string }[] }[] = [
+  { group: 'Gestión', items: [
+    { id: 'search', label: 'Buscar', title: 'Cuentas y personajes', desc: 'Buscá por cuenta, correo, nombre o personaje para ver y editar.' },
+    { id: 'tickets', label: 'Tickets', title: 'Tickets de soporte', desc: 'Consultas de los jugadores y respuestas del staff.' },
+    { id: 'online', label: 'Online', title: 'Jugadores conectados', desc: 'Quién está dentro del juego en este momento.' },
+  ] },
+  { group: 'Análisis', items: [
+    { id: 'stats', label: 'Estadísticas', title: 'Estadísticas del servidor', desc: 'Cuentas, personajes y conectados a lo largo del tiempo.' },
+    { id: 'web', label: 'Tráfico web', title: 'Tráfico web', desc: 'Visitas, páginas, clicks y descargas del sitio.' },
+    { id: 'audit', label: 'Auditoría', title: 'Auditoría', desc: 'Últimas acciones de los administradores.' },
+  ] },
+  { group: 'Juego', items: [
+    { id: 'gm', label: 'Herramientas GM', title: 'Herramientas GM', desc: 'Armador de comandos, items y zen con los datos del servidor.' },
+    { id: 'vip', label: 'VIP', title: 'Cuentas VIP', desc: 'VIP vigentes, vencimientos y altas manuales.' },
+    { id: 'payments', label: 'Pagos', title: 'Pagos', desc: 'Cobros de Mercado Pago y entregas de beneficios.' },
+    { id: 'benefits', label: 'Beneficios', title: 'Beneficios y promociones', desc: 'Bienvenida para cuentas nuevas y promociones con fecha.' },
+  ] },
+  { group: 'Sitio', items: [
+    { id: 'news', label: 'Noticias', title: 'Noticias', desc: 'Publicaciones de la portada y la sección de noticias.' },
+    { id: 'updates', label: 'Actualizaciones', title: 'Archivos publicados', desc: 'Launcher, updater y manifest disponibles para descargar.' },
+  ] },
+];
 ---
 
-<Layout title="Administración" noindex>
-  <main class="admin-main bg-blur">
-    <div id="adminLoading" class="state" role="status">Verificando permisos...</div>
+<AdminLayout title="Administración">
+  <div class="adm-root">
+    <div id="adminLoading" class="state" role="status">
+      <Image src={logoImg} alt="" width={72} height={72} class="state-logo" />
+      <p>Verificando permisos...</p>
+    </div>
 
     <div id="adminDenied" class="state" hidden>
+      <Image src={logoImg} alt="" width={72} height={72} class="state-logo" />
       <h1>Acceso restringido</h1>
       <p>Esta sección es solo para administradores.</p>
       <a class="btn" href="/">Volver al inicio</a>
     </div>
 
-    <div id="adminApp" hidden>
-      <header class="admin-head">
-        <div>
-          <p class="eyebrow">Panel de administración</p>
-          <h1>Administración</h1>
+    <div id="adminApp" class="adm-app" hidden>
+      <aside class="adm-side" id="admSide" aria-label="Navegación del panel">
+        <a class="adm-brand" href="/admin">
+          <Image src={logoImg} alt="" width={44} height={44} class="adm-logo" />
+          <span>
+            <strong>{config.project.alias}</strong>
+            <small>Panel de administración</small>
+          </span>
+        </a>
+
+        <nav class="adm-nav" role="tablist" aria-orientation="vertical" aria-label="Secciones">
+          {NAV.map((group) => (
+            <div class="adm-group">
+              <p class="adm-group-label">{group.group}</p>
+              {group.items.map((item) => (
+                <button
+                  type="button"
+                  role="tab"
+                  class="tab"
+                  data-tab={item.id}
+                  data-title={item.title}
+                  data-desc={item.desc}
+                  aria-selected={item.id === 'search' ? 'true' : 'false'}
+                >
+                  <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS[item.id]} />
+                  <span class="tab-label">{item.label}</span>
+                  {item.id === 'tickets' && <span id="ticketCount" class="tab-count" hidden></span>}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div class="adm-side-foot">
+          <p class="who">Conectado como <strong id="adminName"></strong></p>
+          <a class="adm-back" href="/">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+            Volver al sitio
+          </a>
         </div>
-        <p class="who">Conectado como <strong id="adminName"></strong></p>
-      </header>
+      </aside>
+      <div class="adm-scrim" id="admScrim" hidden></div>
 
-      <nav class="tabs" role="tablist" aria-label="Secciones">
-        <button type="button" role="tab" class="tab" data-tab="search" aria-selected="true">Buscar</button>
-        <button type="button" role="tab" class="tab" data-tab="tickets" aria-selected="false">Tickets <span id="ticketCount" class="tab-count" hidden></span></button>
-        <button type="button" role="tab" class="tab" data-tab="stats" aria-selected="false">Estadísticas</button>
-        <button type="button" role="tab" class="tab" data-tab="gm" aria-selected="false">Herramientas GM</button>
-        <button type="button" role="tab" class="tab" data-tab="vip" aria-selected="false">VIP</button>
-        <button type="button" role="tab" class="tab" data-tab="payments" aria-selected="false">Pagos</button>
-        <button type="button" role="tab" class="tab" data-tab="online" aria-selected="false">Online</button>
-        <button type="button" role="tab" class="tab" data-tab="audit" aria-selected="false">Auditoría</button>
-        <button type="button" role="tab" class="tab" data-tab="updates" aria-selected="false">Actualizaciones</button>
-        <button type="button" role="tab" class="tab" data-tab="news" aria-selected="false">Noticias</button>
-        <button type="button" role="tab" class="tab" data-tab="benefits" aria-selected="false">Beneficios</button>
-      </nav>
+      <div class="adm-content">
+        <header class="adm-top">
+          <button type="button" class="adm-menu" id="admMenu" aria-controls="admSide" aria-expanded="false" aria-label="Abrir menú">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div class="adm-top-text">
+            <p class="eyebrow" id="admGroup">Gestión</p>
+            <h1 id="admTitle">Cuentas y personajes</h1>
+            <p class="adm-desc" id="admDesc">Buscá por cuenta, correo, nombre o personaje para ver y editar.</p>
+          </div>
+        </header>
 
+        <main class="adm-main">
       <p id="flash" class="flash" role="status" aria-live="polite"></p>
 
       <section data-panel="search" class="panel">
@@ -95,6 +175,55 @@ import '../assets/styles/ticket-chat.css';
         <div class="detail">
           <h3 class="stats-title">Personajes por clase</h3>
           <div id="classTable"></div>
+        </div>
+      </section>
+
+      <section data-panel="web" class="panel" hidden>
+        <div class="panel-title stats-head">
+          <h2>Tráfico web</h2>
+          <div class="web-controls">
+            <div class="seg" role="radiogroup" aria-label="Período">
+              <label><input type="radio" name="webRange" value="24h"><span>24 h</span></label>
+              <label><input type="radio" name="webRange" value="7d" checked><span>7 días</span></label>
+              <label><input type="radio" name="webRange" value="30d"><span>30 días</span></label>
+              <label><input type="radio" name="webRange" value="90d"><span>90 días</span></label>
+            </div>
+            <button type="button" class="link-button" id="refreshWeb">Actualizar</button>
+          </div>
+        </div>
+        <p class="muted stats-note" id="webNote"></p>
+        <div id="webTiles"></div>
+
+        <div class="detail">
+          <div class="panel-title stats-head">
+            <h3 class="stats-title" id="webChartTitle">Visitantes</h3>
+            <div class="seg" role="radiogroup" aria-label="Dato del gráfico">
+              <label><input type="radio" name="webMetric" value="visitors" checked><span>Visitantes</span></label>
+              <label><input type="radio" name="webMetric" value="views"><span>Páginas vistas</span></label>
+              <label><input type="radio" name="webMetric" value="downloads"><span>Descargas</span></label>
+            </div>
+          </div>
+          <div id="webChart"></div>
+        </div>
+
+        <div class="detail">
+          <h3 class="stats-title">Embudo: de la visita a la cuenta</h3>
+          <p class="muted stats-note">Visitantes únicos por día en cada paso. Las cuentas creadas salen de la base del juego.</p>
+          <div id="webFunnel"></div>
+        </div>
+
+        <div class="web-grid">
+          <div class="detail web-wide"><h3 class="stats-title">Páginas más visitadas</h3><div id="webPages"></div></div>
+          <div class="detail"><h3 class="stats-title">Descargas del cliente</h3><div id="webDownloads"></div></div>
+          <div class="detail"><h3 class="stats-title">Páginas de entrada</h3><div id="webEntries"></div></div>
+          <div class="detail web-wide"><h3 class="stats-title">Clicks más frecuentes</h3><div id="webClicks"></div></div>
+          <div class="detail"><h3 class="stats-title">De dónde llegan</h3><div id="webReferrers"></div></div>
+          <div class="detail"><h3 class="stats-title">Campañas <small class="muted">(utm_source)</small></h3><div id="webSources"></div></div>
+          <div class="detail"><h3 class="stats-title">Enlaces a otros sitios</h3><div id="webOutbound"></div></div>
+          <div class="detail"><h3 class="stats-title">Países</h3><div id="webCountries"></div></div>
+          <div class="detail"><h3 class="stats-title">Dispositivos</h3><div id="webDevices"></div></div>
+          <div class="detail"><h3 class="stats-title">Navegadores</h3><div id="webBrowsers"></div></div>
+          <div class="detail"><h3 class="stats-title">Sistemas operativos</h3><div id="webSystems"></div></div>
         </div>
       </section>
 
@@ -470,6 +599,8 @@ import '../assets/styles/ticket-chat.css';
           </div>
         </form>
       </section>
+        </main>
+      </div>
     </div>
 
     <dialog id="actionDialog" aria-labelledby="dialogTitle">
@@ -513,44 +644,128 @@ import '../assets/styles/ticket-chat.css';
         </div>
       </form>
     </dialog>
-  </main>
-</Layout>
+  </div>
+</AdminLayout>
 
 <style>
-  .admin-main {
-    position: relative;
-    z-index: 2;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 24px;
-    border-radius: 15px;
-    transform: translateY(-10vh);
-    color: var(--fg);
-    flex: 1;
-  }
-
   [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-  .state { padding: 40px 0; text-align: center; }
-  .state p { margin-bottom: 18px; }
-
-  .admin-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 16px; }
-  .admin-head h1 { margin: 0; text-transform: uppercase; letter-spacing: 2px; }
-  .eyebrow { margin: 0 0 4px; color: var(--color-danger); font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-  .who { margin: 0; font-size: 11px; opacity: 0.8; }
-
-  .tabs { display: flex; gap: 6px; margin: 18px 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); overflow-x: auto; }
-  .tab {
-    padding: 9px 14px; border: 0; border-bottom: 2px solid transparent;
-    background: none; color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; opacity: 0.7;
+  /* ------------------------------------------------ estados de carga / sin permiso */
+  .state {
+    display: grid; justify-items: center; align-content: center; gap: 6px;
+    min-height: 100vh; padding: 24px; text-align: center; color: var(--fg);
   }
-  .tab[aria-selected="true"] { border-bottom-color: var(--color-danger); color: var(--color-danger); opacity: 1; }
+  .state p { margin: 0 0 14px; }
+  .state h1 { margin: 6px 0; text-transform: uppercase; letter-spacing: 2px; }
+  .state :global(.state-logo) { filter: drop-shadow(0 0 18px rgba(180, 140, 255, 0.35)); }
+
+  /* ------------------------------------------------------------ armazón */
+  .adm-app { --side-w: 248px; min-height: 100vh; color: var(--fg); }
+
+  .adm-side {
+    position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--side-w);
+    display: flex; flex-direction: column; gap: 6px; padding: 18px 12px 14px;
+    background:
+      linear-gradient(180deg, rgba(89, 43, 173, 0.16), transparent 220px),
+      rgba(10, 4, 22, 0.94);
+    border-right: 1px solid rgba(207, 178, 121, 0.16);
+    box-shadow: 6px 0 30px rgba(0, 0, 0, 0.35);
+    overflow-y: auto;
+  }
+  /* Filete dorado a la derecha, como los marcos del sitio */
+  .adm-side::after {
+    content: ''; position: absolute; top: 0; right: -1px; bottom: 0; width: 1px; pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgba(232, 201, 138, 0.55) 30%, rgba(180, 140, 255, 0.4) 70%, transparent);
+  }
+
+  .adm-brand {
+    display: flex; align-items: center; gap: 10px; padding: 2px 8px 16px; margin-bottom: 4px;
+    border-bottom: 1px solid rgba(207, 178, 121, 0.14); color: inherit; text-decoration: none;
+  }
+  .adm-brand :global(.adm-logo) { flex: none; width: 44px; height: 44px; filter: drop-shadow(0 0 10px rgba(180, 140, 255, 0.35)); }
+  .adm-brand strong {
+    display: block; font-family: var(--font-display); font-size: 16px; letter-spacing: 1px;
+    color: var(--color-gold-soft); text-shadow: 0 0 12px rgba(240, 176, 60, 0.25);
+  }
+  .adm-brand small { display: block; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; opacity: 0.6; }
+
+  .adm-nav { display: grid; gap: 14px; flex: 1; align-content: start; }
+  .adm-group { display: grid; gap: 2px; }
+  .adm-group-label {
+    margin: 0 0 4px; padding: 0 10px; font-size: 10px; font-weight: 700;
+    letter-spacing: 1.6px; text-transform: uppercase; color: var(--color-primary-soft); opacity: 0.75;
+  }
+
+  .tab {
+    position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 8px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer;
+    color: var(--fg); font: inherit; font-size: 13px; font-weight: 600; text-align: left; opacity: 0.78;
+    transition: background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+  .tab:hover { opacity: 1; background: rgba(207, 178, 121, 0.07); }
+  .tab:focus-visible { outline: 2px solid var(--color-gold-soft); outline-offset: -2px; }
+  .tab[aria-selected="true"] {
+    opacity: 1; color: var(--color-gold-soft);
+    background: linear-gradient(90deg, rgba(89, 43, 173, 0.55), rgba(89, 43, 173, 0.12));
+    box-shadow: inset 0 0 0 1px rgba(180, 140, 255, 0.25);
+  }
+  .tab[aria-selected="true"]::before {
+    content: ''; position: absolute; left: -12px; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--color-danger); box-shadow: 0 0 10px rgba(240, 176, 60, 0.6);
+  }
+  .tab-icon {
+    flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
+    stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .tab-label { flex: 1; min-width: 0; }
   .tab-count {
-    display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px;
-    background: var(--color-error); color: #fff; font-size: 10px; line-height: 18px; text-align: center;
+    min-width: 18px; padding: 0 6px; border-radius: 9px;
+    background: var(--color-error); color: #fff; font-size: 10px; font-weight: 700; line-height: 18px; text-align: center;
+  }
+
+  .adm-side-foot { display: grid; gap: 8px; padding: 12px 8px 0; border-top: 1px solid rgba(207, 178, 121, 0.14); }
+  .who { margin: 0; font-size: 11px; opacity: 0.75; overflow-wrap: anywhere; }
+  .who strong { color: var(--color-gold-soft); }
+  .adm-back { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); font-size: 12px; text-decoration: none; opacity: 0.8; }
+  .adm-back:hover { opacity: 1; color: var(--color-gold-soft); }
+  .adm-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .adm-content { margin-left: var(--side-w); min-width: 0; }
+
+  .adm-top {
+    position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px;
+    padding: 16px 32px 14px;
+    background: rgba(7, 0, 19, 0.82); backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(207, 178, 121, 0.14);
+  }
+  .adm-top-text { min-width: 0; }
+  .eyebrow { margin: 0 0 2px; color: var(--color-danger); font-size: 10px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
+  .adm-top h1 { margin: 0; font-size: 22px; line-height: 1.2; letter-spacing: 1px; color: var(--color-gold-soft); }
+  .adm-desc { margin: 2px 0 0; font-size: 12px; opacity: 0.65; }
+  .adm-menu {
+    display: none; flex: none; width: 40px; height: 40px; padding: 8px; border-radius: 6px; cursor: pointer;
+    border: 1px solid rgba(207, 178, 121, 0.3); background: rgba(0, 0, 0, 0.3); color: var(--fg);
+  }
+  .adm-menu svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+  .adm-main { box-sizing: border-box; max-width: 1240px; padding: 22px 32px 48px; }
+  /* El título de cada sección ya está en la barra superior */
+  .panel > .panel-title:first-child > h2 { display: none; }
+  .panel > .panel-title:first-child { justify-content: flex-end; min-height: 4px; margin-bottom: 8px; }
+
+  .adm-scrim { position: fixed; inset: 0; z-index: 25; background: rgba(0, 0, 0, 0.6); }
+
+  @media (max-width: 960px) {
+    .adm-side { transform: translateX(-100%); transition: transform 0.2s ease; }
+    .adm-app.menu-open .adm-side { transform: none; }
+    .adm-content { margin-left: 0; }
+    .adm-menu { display: block; }
+    .adm-top { padding: 12px 16px; }
+    .adm-main { padding: 16px 16px 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .adm-side { transition: none; }
   }
 
   .flash { margin: 0 0 12px; padding: 10px 12px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); line-height: 1.5; }
@@ -584,11 +799,7 @@ import '../assets/styles/ticket-chat.css';
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   .dialog-actions .btn { cursor: pointer; }
 
-  @media (max-width: 760px) {
-    .admin-main { padding: 16px; border-radius: 10px; transform: translateY(-6vh); }
-  }
   @media (max-width: 480px) {
-    .admin-main { padding: 12px; border-radius: 0; }
     .search-form { flex-direction: column; }
   }
 </style>
@@ -822,6 +1033,19 @@ import '../assets/styles/ticket-chat.css';
   .ch-table summary { cursor: pointer; opacity: 0.75; }
   .ch-table .table-scroll { max-height: 260px; overflow-y: auto; margin-top: 6px; }
 
+  /* Tráfico web */
+  .web-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .web-controls .seg { height: 32px; }
+  .web-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 14px; }
+  .web-grid .web-wide { grid-column: 1 / -1; }
+  .stat-tile .delta { font-weight: 700; }
+  .stat-tile .delta.up { color: #7fd18b; }
+  .stat-tile .delta.down { color: #f08a8a; }
+  .meter-cell { position: relative; min-width: 90px; }
+  .meter { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: #9a6cf0; min-width: 2px; }
+  .web-path { font-family: ui-monospace, Consolas, monospace; font-size: 11px; word-break: break-all; }
+  .funnel-row td:first-child { white-space: nowrap; }
+
   /* Herramientas GM */
   .gm-source { font-size: 11px; }
   .gm-card { display: grid; gap: 10px; }
@@ -891,7 +1115,7 @@ import '../assets/styles/ticket-chat.css';
     type Payment,
     type PaymentStatus,
   } from '../lib/client/payments';
-  import { renderDailyBars, renderOnlineChart, type TimePoint } from '../lib/client/admin-charts';
+  import { renderBars, renderDailyBars, renderOnlineChart, type TimePoint } from '../lib/client/admin-charts';
   import {
     ACCEPT,
     hasFiles,
@@ -1064,6 +1288,7 @@ import '../assets/styles/ticket-chat.css';
   const loaders: Record<string, () => void> = {
     tickets: () => loadTickets(),
     stats: () => loadStats(),
+    web: () => loadWebStats(),
     gm: () => initGmTools(),
     vip: () => loadVips(),
     payments: () => { if (!payLoaded) loadAdminPayments(); },
@@ -1074,11 +1299,32 @@ import '../assets/styles/ticket-chat.css';
     benefits: () => loadBenefits(),
   };
 
+  // Menú lateral en pantallas chicas
+  function setMenu(open: boolean) {
+    $('adminApp')?.classList.toggle('menu-open', open);
+    $('admScrim')?.toggleAttribute('hidden', !open);
+    $('admMenu')?.setAttribute('aria-expanded', String(open));
+  }
+  $('admMenu')?.addEventListener('click', () => setMenu(!$('adminApp')?.classList.contains('menu-open')));
+  $('admScrim')?.addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && $('adminApp')?.classList.contains('menu-open')) setMenu(false);
+  });
+
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       const name = tab.dataset.tab!;
       document.querySelectorAll<HTMLButtonElement>('.tab').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
       document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => p.toggleAttribute('hidden', p.dataset.panel !== name));
+      // Barra superior: grupo, título y descripción de la sección
+      $('admGroup')!.textContent = tab.closest('.adm-group')?.querySelector('.adm-group-label')?.textContent ?? '';
+      $('admTitle')!.textContent = tab.dataset.title ?? tab.textContent?.trim() ?? '';
+      $('admDesc')!.textContent = tab.dataset.desc ?? '';
+      document.title = `${tab.querySelector('.tab-label')?.textContent ?? 'Administración'} · Admin`;
+      // La sección queda en la URL: al recargar se vuelve a la misma
+      history.replaceState(null, '', name === 'search' ? location.pathname : `#${name}`);
+      setMenu(false);
+      window.scrollTo({ top: 0 });
       setFlash('');
       loaders[name]?.();
     });
@@ -2673,6 +2919,172 @@ import '../assets/styles/ticket-chat.css';
   document.querySelectorAll<HTMLInputElement>('input[name="onlineRange"]').forEach((input) =>
     input.addEventListener('change', () => loadOnlineChart()));
 
+  // ------------------------------------------------------------ tráfico web
+  type WebCount = { label: string | null; count: number };
+  type WebReport = {
+    range: string; bucket: 'hour' | 'day'; checkedAt: string; trackingSince: string | null; activeNow: number;
+    totals: {
+      visitors: number; sessions: number; views: number; downloads: number; downloaders: number; clicks: number;
+      loggedViews: number; bounced: number; avgDurationMs: number | null; avgScroll: number | null; pagesPerSession: number;
+    };
+    previous: { visitors: number; sessions: number; views: number; downloads: number };
+    series: { t: string; views: number; visitors: number; downloads: number }[];
+    funnel: { label: string; count: number }[];
+    pages: { path: string; views: number; visitors: number; avgDurationMs: number | null; avgScroll: number | null }[];
+    entries: WebCount[]; referrers: WebCount[]; sources: WebCount[];
+    downloads: { label: string | null; clicks: number; visitors: number }[];
+    clicks: { label: string | null; area: string | null; path: string; target: string | null; count: number }[];
+    outbound: WebCount[]; devices: WebCount[]; browsers: WebCount[]; systems: WebCount[]; countries: WebCount[];
+  };
+
+  const WEB_METRICS: Record<string, { title: string; column: string; unit: [string, string] }> = {
+    visitors: { title: 'Visitantes', column: 'Visitantes', unit: ['visitante', 'visitantes'] },
+    views: { title: 'Páginas vistas', column: 'Páginas vistas', unit: ['página vista', 'páginas vistas'] },
+    downloads: { title: 'Clicks en descargas', column: 'Descargas', unit: ['descarga', 'descargas'] },
+  };
+  const DEVICE_LABEL: Record<string, string> = { desktop: 'Computadora', mobile: 'Celular', tablet: 'Tablet' };
+  const AREA_LABEL: Record<string, string> = { header: 'Encabezado', nav: 'Menú', footer: 'Pie', main: 'Contenido' };
+  const PREV_LABEL: Record<string, string> = { '24h': 'las 24 h anteriores', '7d': 'los 7 días anteriores', '30d': 'los 30 días anteriores', '90d': 'los 90 días anteriores' };
+  let countryNames: Intl.DisplayNames | null = null;
+  try { countryNames = new Intl.DisplayNames(['es'], { type: 'region' }); } catch { /* navegador viejo */ }
+  let webReport: WebReport | null = null;
+
+  const fmtDuration = (ms: number | null) => {
+    if (ms === null) return '-';
+    const sec = Math.round(ms / 1000);
+    return sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min ${String(sec % 60).padStart(2, '0')} s`;
+  };
+  const pct = (part: number, total: number) => (total ? `${((part * 100) / total).toFixed(1)}%` : '-');
+
+  function deltaNote(now: number, before: number, range: string) {
+    if (!before) return now ? `Sin datos en ${PREV_LABEL[range]}` : '';
+    const change = Math.round(((now - before) * 100) / before);
+    const cls = change > 0 ? 'up' : change < 0 ? 'down' : '';
+    const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '=';
+    return `<span class="delta ${cls}">${arrow} ${Math.abs(change)}%</span> vs ${esc(PREV_LABEL[range])}`;
+  }
+
+  const webTile = (label: string, value: string, noteHtml = '') =>
+    `<div class="stat-tile"><dt>${esc(label)}</dt><dd>${esc(value)}</dd>${noteHtml ? `<small>${noteHtml}</small>` : ''}</div>`;
+
+  /** Tabla con una barra proporcional en la columna principal. */
+  function rankTable(rows: { cells: string[]; value: number }[], headers: string[], empty = 'Sin datos en este período.') {
+    if (!rows.length) return `<p class="result-empty">${esc(empty)}</p>`;
+    const max = Math.max(...rows.map((r) => r.value), 1);
+    return `<div class="table-scroll"><table class="adm-table">
+      <thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r) => `<tr>${r.cells.map((c, i) => i === 1
+        ? `<td class="meter-cell">${c}<span class="meter" style="width:${Math.max(2, (r.value * 100) / max).toFixed(1)}%"></span></td>`
+        : `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  const countRows = (list: WebCount[], name: (label: string | null) => string, total: number) =>
+    list.map((r) => ({ value: r.count, cells: [esc(name(r.label)), fmtNum(r.count), pct(r.count, total)] }));
+
+  const countryName = (code: string | null) => {
+    if (!code) return 'Sin dato';
+    try { return countryNames?.of(code) ?? code; } catch { return code; }
+  };
+
+  function renderWebChart() {
+    const chart = $('webChart');
+    if (!chart || !webReport) return;
+    const metric = document.querySelector<HTMLInputElement>('input[name="webMetric"]:checked')?.value ?? 'visitors';
+    const info = WEB_METRICS[metric] ?? WEB_METRICS.visitors;
+    $('webChartTitle')!.textContent = `${info.title} por ${webReport.bucket === 'hour' ? 'hora' : 'día'}`;
+    renderBars(
+      chart,
+      webReport.series.map((p) => ({ t: p.t, value: p[metric as 'views' | 'visitors' | 'downloads'] })),
+      { bucket: webReport.bucket, aria: `${info.title} por ${webReport.bucket === 'hour' ? 'hora' : 'día'}`, column: info.column, unit: info.unit },
+    );
+  }
+
+  async function loadWebStats() {
+    const tiles = $('webTiles');
+    if (!tiles) return;
+    const range = document.querySelector<HTMLInputElement>('input[name="webRange"]:checked')?.value ?? '7d';
+    tiles.innerHTML = '<p class="result-empty">Cargando...</p>';
+    try {
+      const r = await api<WebReport>(`stats/web?range=${encodeURIComponent(range)}`);
+      webReport = r;
+      const t = r.totals;
+      $('webNote')!.textContent = r.trackingSince
+        ? `Medición anónima desde ${fmtServerShort(r.trackingSince)} (hora del servidor). No incluye /admin ni bots. Visitantes = únicos por día.`
+        : 'Todavía no hay visitas registradas. La medición empieza cuando alguien entra al sitio con esta versión publicada.';
+      tiles.innerHTML = `<dl class="stat-tiles">
+        ${webTile('Visitantes', fmtNum(t.visitors), deltaNote(t.visitors, r.previous.visitors, range))}
+        ${webTile('Visitas', fmtNum(t.sessions), deltaNote(t.sessions, r.previous.sessions, range))}
+        ${webTile('Páginas vistas', fmtNum(t.views), deltaNote(t.views, r.previous.views, range))}
+        ${webTile('Descargas', fmtNum(t.downloads), `${fmtNum(t.downloaders)} personas · ${deltaNote(t.downloads, r.previous.downloads, range)}`)}
+        ${webTile('Activos ahora', fmtNum(r.activeNow), 'Visitas en los últimos 5 minutos')}
+        ${webTile('Páginas por visita', t.pagesPerSession.toLocaleString('es-AR'), `Rebote: ${pct(t.bounced, t.sessions)}`)}
+        ${webTile('Tiempo en página', fmtDuration(t.avgDurationMs), t.avgScroll !== null ? `Leen el ${t.avgScroll}% de la página` : '')}
+        ${webTile('Con sesión iniciada', pct(t.loggedViews, t.views), `${fmtNum(t.clicks)} clicks en total`)}
+      </dl>`;
+
+      renderWebChart();
+
+      const top = r.funnel[0]?.count ?? 0;
+      $('webFunnel')!.innerHTML = rankTable(
+        r.funnel.map((f) => ({ value: f.count, cells: [esc(f.label), fmtNum(f.count), pct(f.count, top)] })),
+        ['Paso', 'Cantidad', '% de visitantes'],
+      );
+
+      $('webPages')!.innerHTML = rankTable(
+        r.pages.map((p) => ({ value: p.views, cells: [
+          `<span class="web-path">${esc(p.path)}</span>`, fmtNum(p.views), fmtNum(p.visitors),
+          fmtDuration(p.avgDurationMs), p.avgScroll === null ? '-' : `${p.avgScroll}%`,
+        ] })),
+        ['Página', 'Vistas', 'Visitantes', 'Tiempo medio', 'Scroll medio'],
+      );
+
+      $('webDownloads')!.innerHTML = rankTable(
+        r.downloads.map((d) => ({ value: d.clicks, cells: [esc(d.label ?? 'Sin nombre'), fmtNum(d.clicks), fmtNum(d.visitors)] })),
+        ['Espejo', 'Clicks', 'Personas'],
+        'Nadie hizo click en una descarga en este período.',
+      );
+
+      $('webEntries')!.innerHTML = rankTable(
+        r.entries.map((e) => ({ value: e.count, cells: [`<span class="web-path">${esc(e.label ?? '-')}</span>`, fmtNum(e.count), pct(e.count, t.sessions)] })),
+        ['Página', 'Visitas', '%'],
+      );
+
+      $('webClicks')!.innerHTML = rankTable(
+        r.clicks.map((c) => ({ value: c.count, cells: [
+          esc(c.label ?? '-'), fmtNum(c.count), esc(AREA_LABEL[c.area ?? ''] ?? c.area ?? '-'),
+          `<span class="web-path">${esc(c.path)}</span>`, c.target ? `<span class="web-path">${esc(c.target)}</span>` : '-',
+        ] })),
+        ['Elemento', 'Clicks', 'Zona', 'Página', 'Destino'],
+      );
+
+      $('webReferrers')!.innerHTML = rankTable(
+        countRows(r.referrers, (l) => l ?? 'Directo (sin sitio de origen)', t.sessions),
+        ['Origen', 'Visitas', '%'],
+      );
+      $('webSources')!.innerHTML = rankTable(
+        countRows(r.sources, (l) => l ?? '-', t.sessions),
+        ['Campaña', 'Visitas', '%'],
+        'Sin campañas. Agregá ?utm_source=nombre a los links que compartas para verlas acá.',
+      );
+      $('webOutbound')!.innerHTML = rankTable(countRows(r.outbound, (l) => l ?? '-', t.clicks), ['Sitio', 'Clicks', '%']);
+      $('webCountries')!.innerHTML = rankTable(countRows(r.countries, countryName, t.sessions), ['País', 'Visitas', '%'],
+        'Sin datos de país (en local no hay; lo informa Vercel en producción).');
+      $('webDevices')!.innerHTML = rankTable(countRows(r.devices, (l) => DEVICE_LABEL[l ?? ''] ?? l ?? '-', t.sessions), ['Dispositivo', 'Visitas', '%']);
+      $('webBrowsers')!.innerHTML = rankTable(countRows(r.browsers, (l) => l ?? '-', t.sessions), ['Navegador', 'Visitas', '%']);
+      $('webSystems')!.innerHTML = rankTable(countRows(r.systems, (l) => l ?? '-', t.sessions), ['Sistema', 'Visitas', '%']);
+    } catch (error) {
+      tiles.innerHTML = '';
+      setFlash(error instanceof Error ? error.message : 'No se pudo cargar el tráfico web', 'error');
+    }
+  }
+
+  $('refreshWeb')?.addEventListener('click', () => loadWebStats());
+  document.querySelectorAll<HTMLInputElement>('input[name="webRange"]').forEach((input) =>
+    input.addEventListener('change', () => loadWebStats()));
+  document.querySelectorAll<HTMLInputElement>('input[name="webMetric"]').forEach((input) =>
+    input.addEventListener('change', () => renderWebChart()));
+
   // ------------------------------------------------------- herramientas GM
   let gmReady = false;
 
@@ -3023,11 +3435,15 @@ import '../assets/styles/ticket-chat.css';
     $('adminApp')?.removeAttribute('hidden');
     const name = $('adminName');
     if (name && session.authenticated) name.textContent = session.user.username;
-    // Al entrar: si hay tickets sin cerrar se muestran primero
+    // Sección pedida en la URL (#web, #stats...)
+    const requested = location.hash.slice(1);
+    const hasSection = Boolean(requested && document.querySelector(`.tab[data-tab="${CSS.escape(requested)}"]`));
+    if (hasSection) showTab(requested);
+    // Al entrar sin sección pedida: si hay tickets sin cerrar se muestran primero
     api<{ open: number; waiting: number }>('tickets/summary')
       .then(({ open, waiting }) => {
         setTicketCount(open);
-        if (location.hash === '#tickets' || open > 0) {
+        if (!hasSection && open > 0) {
           showTab('tickets');
           if (open > 0) {
             setFlash(`Hay ${open} ticket(s) abierto(s)${waiting ? `, ${waiting} esperando respuesta del staff` : ''}.`);

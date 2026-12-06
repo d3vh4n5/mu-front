@@ -142,40 +142,79 @@ function fmtFull(iso: string) {
 
 /** Columnas de altas por día (últimos 30 días). */
 export function renderDailyBars(container: HTMLElement, days: { day: string; count: number }[]) {
-  const H = 160;
-  const { top, step } = niceMax(Math.max(...days.map((d) => d.count)));
-  const slot = (W - PAD.left - PAD.right) / days.length;
-  const bw = Math.min(24, slot - 2);
+  renderBars(
+    container,
+    days.map((d) => ({ t: `${d.day}T00:00:00Z`, value: d.count })),
+    { bucket: 'day', aria: 'Cuentas creadas por día', column: 'Cuentas nuevas', unit: ['cuenta nueva', 'cuentas nuevas'] },
+  );
+}
+
+export type BarOptions = {
+  /** Tamaño de cada columna: define cómo se rotula la fecha. */
+  bucket: 'hour' | 'day';
+  /** Descripción del gráfico para lectores de pantalla. */
+  aria: string;
+  /** Encabezado de la columna de valores en la tabla. */
+  column: string;
+  /** Unidad en el tooltip: singular y plural. */
+  unit: [string, string];
+};
+
+/**
+ * Columnas de una sola serie por hora o por día. Las fechas son hora del
+ * servidor (se formatean en UTC, ver server-clock.ts de la API).
+ */
+export function renderBars(container: HTMLElement, points: { t: string; value: number }[], opts: BarOptions) {
+  if (!points.length) {
+    container.innerHTML = '<p class="result-empty">Sin datos en este período.</p>';
+    return;
+  }
+  const H = 180;
+  const { top, step } = niceMax(Math.max(...points.map((d) => d.value)));
+  const slot = (W - PAD.left - PAD.right) / points.length;
+  const bw = Math.max(2, Math.min(24, slot - 2));
   const y = (v: number) => PAD.top + (1 - v / top) * (H - PAD.top - PAD.bottom);
   const base = y(0);
-  const label = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-  const bars = days
+  const label = (iso: string) => {
+    const d = new Date(iso);
+    const dd = String(d.getUTCDate()).padStart(2, '0');
+    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+    return opts.bucket === 'hour' ? `${String(d.getUTCHours()).padStart(2, '0')}:00` : `${dd}/${mm}`;
+  };
+  const fullLabel = (iso: string) => {
+    const d = new Date(iso);
+    const day = `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    return opts.bucket === 'hour' ? `${day} ${label(iso)}` : day;
+  };
+  const every = Math.max(1, Math.ceil(points.length / 8));
+  const unit = (n: number) => `${n.toLocaleString('es-AR')} ${n === 1 ? opts.unit[0] : opts.unit[1]}`;
+  const bars = points
     .map((d, i) => {
       const cx = PAD.left + slot * i + slot / 2;
-      const h = base - y(d.count);
-      const r = Math.min(4, h);
+      const h = base - y(d.value);
+      const r = Math.min(4, h, bw / 2);
       const x0 = cx - bw / 2;
       // Columna con extremo redondeado (4px) y base recta
       const path = h > 0
         ? `<path d="M${x0},${base}V${base - h + r}Q${x0},${base - h} ${x0 + r},${base - h}H${x0 + bw - r}Q${x0 + bw},${base - h} ${x0 + bw},${base - h + r}V${base}Z" fill="${SERIES}"/>`
         : '';
-      const tick = i % 5 === 0 || i === days.length - 1
-        ? `<text x="${cx}" y="${H - 8}" text-anchor="middle" class="ch-tick">${label(d.day)}</text>` : '';
+      const tick = (points.length - 1 - i) % every === 0
+        ? `<text x="${cx}" y="${H - 8}" text-anchor="middle" class="ch-tick">${label(d.t)}</text>` : '';
       return `<g class="ch-bar" data-i="${i}">${path}<rect x="${cx - slot / 2}" y="${PAD.top}" width="${slot}" height="${base - PAD.top}" fill="transparent"/>${tick}</g>`;
     })
     .join('');
 
   container.innerHTML = `
     <div class="ch-wrap">
-      <svg viewBox="0 0 ${W} ${H}" class="ch-svg" role="img" aria-label="Cuentas creadas por día">
+      <svg viewBox="0 0 ${W} ${H}" class="ch-svg" role="img" aria-label="${esc(opts.aria)}">
         ${yAxis(top, step, H, y)}${bars}
       </svg>
       <div class="ch-tip" hidden></div>
     </div>
     <details class="ch-table"><summary>Ver como tabla</summary>
       <div class="table-scroll"><table class="adm-table">
-        <thead><tr><th>Día</th><th>Cuentas nuevas</th></tr></thead>
-        <tbody>${days.slice().reverse().map((d) => `<tr><td>${esc(label(d.day))}</td><td>${d.count}</td></tr>`).join('')}</tbody>
+        <thead><tr><th>${opts.bucket === 'hour' ? 'Hora' : 'Día'}</th><th>${esc(opts.column)}</th></tr></thead>
+        <tbody>${points.slice().reverse().map((d) => `<tr><td>${esc(fullLabel(d.t))}</td><td>${d.value.toLocaleString('es-AR')}</td></tr>`).join('')}</tbody>
       </table></div>
     </details>`;
 
@@ -184,10 +223,11 @@ export function renderDailyBars(container: HTMLElement, days: { day: string; cou
   svg.addEventListener('pointerleave', () => { tip.hidden = true; });
   svg.querySelectorAll<SVGGElement>('.ch-bar').forEach((g) => {
     g.addEventListener('pointerenter', () => {
-      const d = days[Number(g.dataset.i)];
+      const i = Number(g.dataset.i);
+      const d = points[i];
       const box = svg.getBoundingClientRect();
-      const cx = PAD.left + slot * Number(g.dataset.i) + slot / 2;
-      tip.innerHTML = `<strong>${esc(label(d.day))}</strong><br>${d.count} cuenta${d.count === 1 ? '' : 's'} nueva${d.count === 1 ? '' : 's'}`;
+      const cx = PAD.left + slot * i + slot / 2;
+      tip.innerHTML = `<strong>${esc(fullLabel(d.t))}</strong><br>${esc(unit(d.value))}`;
       tip.hidden = false;
       tip.style.left = `${Math.min(Math.max((cx / W) * box.width, 70), box.width - 70)}px`;
     });

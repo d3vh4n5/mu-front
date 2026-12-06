@@ -53,6 +53,7 @@ const launcherImg: string | null = null;
 								target="_blank"
 								rel="noopener noreferrer"
 								style={`--brand: ${m.color}`}
+								data-track={`download:${m.name}`}
 								aria-label={`Descargar cliente desde ${m.name}`}
 							>
 								<svg class="mirror-icon" viewBox="0 0 24 24" aria-hidden="true" set:html={m.icon} />

@@ -1,0 +1,52 @@
+---
+/**
+ * Layout del panel /admin: pantalla completa tipo dashboard, sin el
+ * encabezado, el pie ni los efectos del sitio público. Mantiene los colores,
+ * botones y formularios del sitio (global.css) y la fuente Cinzel en títulos.
+ */
+import { config } from '../constants/config';
+import '../assets/styles/global.css';
+
+interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es" class="admin-html">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{`${title} | ${config.project.alias}`}</title>
+		<meta name="robots" content="noindex, nofollow" />
+		<meta name="theme-color" content="#070013" />
+		<link rel="icon" type="image/png" sizes="256x256" href="/favicon.png" />
+		<link rel="icon" href="/favicon.ico" sizes="any" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
+	</head>
+	<body class="admin-body">
+		<slot />
+	</body>
+</html>
+
+<style is:global>
+	html.admin-html,
+	html.admin-html body.admin-body {
+		display: block;
+		height: auto;
+		min-height: 100%;
+		overflow-x: hidden;
+	}
+
+	body.admin-body {
+		background:
+			radial-gradient(1200px 600px at 85% -10%, rgba(89, 43, 173, 0.22), transparent 60%),
+			radial-gradient(900px 500px at -10% 110%, rgba(240, 176, 60, 0.07), transparent 60%),
+			var(--bg);
+		background-attachment: fixed;
+	}
+</style>
