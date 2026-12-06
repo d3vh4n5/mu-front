@@ -1,7 +1,6 @@
 ---
 import Main from '../components/Main.astro';
 import Layout from '../layouts/Layout.astro';
-import { legal } from '../constants/legal';
 import { config } from '../constants/config';
 import { apiKey, apiUrl } from './api/config/config';
 import { getSessionToken } from '../lib/server/session';
@@ -216,7 +215,7 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 			<section class="vip-conditions">
 				<h3>Antes de aportar</h3>
 				<p>Los beneficios VIP son temporales y están sujetos a las condiciones del servidor. El aporte es voluntario, no es necesario para jugar y no otorga propiedad sobre cuentas, personajes, objetos o contenido.</p>
-				<p>Los precios están en pesos argentinos e incluyen impuestos. Si te arrepentís, tenés {legal.withdrawalDays} días corridos desde la acreditación para pedir la devolución total desde el <a href="/arrepentimiento">Botón de arrepentimiento</a>. Si sos menor de 18, necesitás la autorización de tu madre, padre o tutor para pagar.</p>
+				<p>Los precios están en pesos argentinos e incluyen impuestos. Si sos menor de 18, necesitás la autorización de tu madre, padre o tutor para pagar.</p>
 				<a href="/terms">Leer términos y condiciones</a>
 			</section>
 		</div>

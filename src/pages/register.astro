@@ -1,7 +1,6 @@
 ---
 import Main from '../components/Main.astro';
 import Layout from '../layouts/Layout.astro';
-import TermsContent from '../components/TermsContent.astro';
 import Captcha from '../components/Captcha.astro';
 import CountrySelect from '../components/CountrySelect.astro';
 import PhoneInput from '../components/PhoneInput.astro';
@@ -62,7 +61,7 @@ import { config } from '../constants/config';
 					</div>
 					<div class="consent required">
 						<input type="checkbox" id="acceptTerms" name="acceptTerms" required>
-						<label for="acceptTerms">Leí y acepto los <button type="button" class="terms-link" id="openTerms">términos y condiciones</button> y la <a href="/privacy" target="_blank" rel="noopener">política de privacidad</a>.</label>
+						<label for="acceptTerms">Leí y acepto los <a href="/terms" target="_blank" rel="noopener">términos y condiciones</a> y la <a href="/privacy" target="_blank" rel="noopener">política de privacidad</a>.</label>
 					</div>
 					<Captcha />
 					<button type="submit" class="btn primary" id="registerSubmit">Crear mi cuenta</button>
@@ -87,14 +86,6 @@ import { config } from '../constants/config';
 					<p class="done-help">¿Escribiste mal el correo? Escribinos a <a href={`mailto:${config.contact.email}`}>{config.contact.email}</a>.</p>
 				</div>
 			</section>
-			<dialog id="termsDialog" aria-labelledby="termsTitle">
-				<div class="dialog-header">
-					<h2 id="termsTitle">Términos y condiciones</h2>
-					<button type="button" class="close-dialog" id="closeTerms" aria-label="Cerrar términos">&times;</button>
-				</div>
-				<TermsContent />
-				<button type="button" class="btn" id="closeTermsBottom">Entendido</button>
-			</dialog>
 		</div>
 	</Main>
 </Layout>
@@ -243,92 +234,6 @@ import { config } from '../constants/config';
 		line-height: 1.5;
 	}
 
-	.terms-link {
-		display: inline;
-		width: auto;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--color-danger);
-		font: inherit;
-		text-decoration: underline;
-		cursor: pointer;
-	}
-
-	dialog {
-		width: min(460px, calc(100% - 32px));
-		max-height: min(680px, calc(100vh - 48px));
-		box-sizing: border-box;
-		overflow-y: auto;
-		border: 1px solid var(--color-danger);
-		border-radius: 5px;
-		padding: 22px;
-		background: #0e0e0e;
-		color: var(--fg);
-		box-shadow: 0 0 24px rgba(0, 0, 0, 0.75);
-	}
-
-	dialog::backdrop {
-		background: rgba(0, 0, 0, 0.75);
-	}
-
-	.dialog-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	.dialog-header h2 {
-		margin: 0;
-		color: var(--color-danger);
-	}
-
-	.close-dialog {
-		width: 32px;
-		height: 32px;
-		padding: 0;
-		flex: 0 0 32px;
-		border: 0;
-		background: transparent;
-		color: var(--fg);
-		font-size: 26px;
-		line-height: 1;
-		cursor: pointer;
-		border-radius: 4px;
-	}
-
-	.close-dialog:hover,
-	.close-dialog:focus-visible {
-		background: rgba(255, 165, 0, 0.18);
-		outline: 1px solid var(--color-danger);
-	}
-
-	dialog p {
-		line-height: 1.6;
-	}
-
-	.dialog-header + .terms-intro {
-		margin-top: 18px;
-	}
-
-	dialog h3 {
-		margin: 22px 0 8px;
-		font-size: 14px;
-		text-align: left;
-		background: none;
-		color: var(--color-danger);
-	}
-
-	dialog ul {
-		padding-left: 20px;
-		line-height: 1.6;
-	}
-
-	dialog li {
-		margin-bottom: 8px;
-	}
-
 	button {
 		cursor: pointer;
 		font-size: 14px;
@@ -336,10 +241,6 @@ import { config } from '../constants/config';
 
 	.primary {
 		width: 100%;
-	}
-
-	#closeTermsBottom {
-		width: auto;
 	}
 
 	.form-link {
@@ -443,14 +344,7 @@ import { config } from '../constants/config';
 	const terms = field('acceptTerms');
 	const submit = document.querySelector<HTMLButtonElement>('#registerSubmit')!;
 	const done = document.querySelector<HTMLDivElement>('#registerDone')!;
-	const termsDialog = document.querySelector<HTMLDialogElement>('#termsDialog');
 
-	document.querySelector('#openTerms')?.addEventListener('click', () => termsDialog?.showModal());
-	document.querySelector('#closeTerms')?.addEventListener('click', () => termsDialog?.close());
-	document.querySelector('#closeTermsBottom')?.addEventListener('click', () => termsDialog?.close());
-	termsDialog?.addEventListener('click', (event) => {
-		if (event.target === termsDialog) termsDialog.close();
-	});
 
 	document.querySelector<HTMLButtonElement>('[data-toggle="password"]')?.addEventListener('click', (event) => {
 		const button = event.currentTarget as HTMLButtonElement;
