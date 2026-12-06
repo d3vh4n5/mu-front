@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import '../assets/styles/ticket-chat.css';
 ---
 
 <Layout title="Administración" noindex>
@@ -23,6 +24,9 @@ import Layout from '../layouts/Layout.astro';
 
       <nav class="tabs" role="tablist" aria-label="Secciones">
         <button type="button" role="tab" class="tab" data-tab="search" aria-selected="true">Buscar</button>
+        <button type="button" role="tab" class="tab" data-tab="tickets" aria-selected="false">Tickets <span id="ticketCount" class="tab-count" hidden></span></button>
+        <button type="button" role="tab" class="tab" data-tab="stats" aria-selected="false">Estadísticas</button>
+        <button type="button" role="tab" class="tab" data-tab="gm" aria-selected="false">Herramientas GM</button>
         <button type="button" role="tab" class="tab" data-tab="vip" aria-selected="false">VIP</button>
         <button type="button" role="tab" class="tab" data-tab="payments" aria-selected="false">Pagos</button>
         <button type="button" role="tab" class="tab" data-tab="online" aria-selected="false">Online</button>
@@ -43,6 +47,145 @@ import Layout from '../layouts/Layout.astro';
         </form>
         <div id="searchResults" class="results"></div>
         <div id="accountDetail"></div>
+      </section>
+
+      <section data-panel="tickets" class="panel" hidden>
+        <div class="panel-title">
+          <h2>Tickets de soporte</h2>
+          <button type="button" class="link-button" id="refreshTickets">Actualizar</button>
+        </div>
+        <div class="vip-toolbar">
+          <label class="sr-only" for="ticketStatus">Estado</label>
+          <select id="ticketStatus">
+            <option value="open">Abiertos</option>
+            <option value="closed">Cerrados</option>
+            <option value="all">Todos</option>
+          </select>
+        </div>
+        <div id="ticketList"></div>
+        <div id="ticketDetail"></div>
+      </section>
+
+      <section data-panel="stats" class="panel" hidden>
+        <div class="panel-title">
+          <h2>Estadísticas</h2>
+          <button type="button" class="link-button" id="refreshStats">Actualizar</button>
+        </div>
+        <div id="statsTiles"></div>
+
+        <div class="detail">
+          <div class="panel-title stats-head">
+            <h3 class="stats-title">Cuentas conectadas</h3>
+            <div class="seg" role="radiogroup" aria-label="Período">
+              <label><input type="radio" name="onlineRange" value="24h" checked><span>24 h</span></label>
+              <label><input type="radio" name="onlineRange" value="7d"><span>7 días</span></label>
+              <label><input type="radio" name="onlineRange" value="30d"><span>30 días</span></label>
+              <label><input type="radio" name="onlineRange" value="90d"><span>90 días</span></label>
+            </div>
+          </div>
+          <p class="muted stats-note" id="onlineChartNote"></p>
+          <div id="onlineChart"></div>
+        </div>
+
+        <div class="detail">
+          <h3 class="stats-title">Cuentas nuevas por día <small class="muted">(últimos 30 días)</small></h3>
+          <div id="regChart"></div>
+        </div>
+
+        <div class="detail">
+          <h3 class="stats-title">Personajes por clase</h3>
+          <div id="classTable"></div>
+        </div>
+      </section>
+
+      <section data-panel="gm" class="panel" hidden>
+        <div class="panel-title">
+          <h2>Herramientas GM</h2>
+          <span class="muted gm-source" id="gmSource"></span>
+        </div>
+        <div id="gmWarnings"></div>
+
+        <div class="detail gm-card">
+          <h3 class="stats-title">Generador de items <small class="muted">(/make)</small></h3>
+          <div class="gm-grid">
+            <label>Grupo
+              <select id="itemSection"></select>
+            </label>
+            <label>Buscar
+              <input id="itemSearch" type="search" placeholder="Nombre del item..." autocomplete="off">
+            </label>
+            <label class="gm-wide">Item
+              <select id="itemSelect" size="8"></select>
+            </label>
+          </div>
+          <div id="itemInfo" class="gm-info"></div>
+          <div class="gm-grid" id="itemOptions">
+            <label>Nivel
+              <select id="itemLevel"></select>
+            </label>
+            <label>Cantidad
+              <input id="itemCount" type="number" min="1" max="20" value="1" inputmode="numeric">
+            </label>
+            <label>Opción adicional
+              <select id="itemOption"></select>
+            </label>
+            <label>Ancient
+              <select id="itemSet"></select>
+            </label>
+            <label class="check"><input id="itemSkill" type="checkbox"> Skill</label>
+            <label class="check"><input id="itemLuck" type="checkbox"> Suerte</label>
+          </div>
+          <fieldset class="gm-exc" id="itemExcBox">
+            <legend>Opciones excelentes</legend>
+            <div id="itemExc"></div>
+          </fieldset>
+          <div class="gm-out">
+            <code id="makeOutput"></code>
+            <button type="button" class="btn adm-small" data-copy="makeOutput">Copiar</button>
+          </div>
+          <ul id="makeSummary" class="gm-summary"></ul>
+          <p class="muted gm-hint">Escribilo en el chat del juego con un personaje GM. El item aparece en tu inventario: dejá lugar libre del tamaño del item.</p>
+        </div>
+
+        <div class="detail gm-card">
+          <h3 class="stats-title">Armar un comando</h3>
+          <div class="gm-grid">
+            <label class="gm-wide">Comando
+              <select id="cmdSelect"></select>
+            </label>
+          </div>
+          <div id="cmdHelp" class="gm-info"></div>
+          <form id="cmdForm" class="gm-grid" novalidate></form>
+          <div class="gm-out">
+            <code id="cmdOutput"></code>
+            <button type="button" class="btn adm-small" data-copy="cmdOutput">Copiar</button>
+          </div>
+        </div>
+
+        <div class="detail gm-card">
+          <h3 class="stats-title">Dar zen</h3>
+          <p class="gm-hint">En el juego existe <code>/setmoney Personaje Monto</code>: <strong>suma</strong> zen a un personaje <strong>conectado</strong> (tope 2.000.000.000). Para fijar un monto exacto, o si el personaje está desconectado, se edita desde la web.</p>
+          <form id="zenForm" class="gm-grid" novalidate>
+            <label>Personaje
+              <input name="name" type="text" maxlength="10" autocomplete="off" required>
+            </label>
+            <label>Zen
+              <input name="amount" type="number" min="0" max="2000000000" step="1" inputmode="numeric" required>
+            </label>
+            <div class="gm-actions">
+              <button type="submit" class="btn adm-small">Editar zen desde la web</button>
+            </div>
+          </form>
+          <div class="gm-out">
+            <code id="zenOutput">/setmoney</code>
+            <button type="button" class="btn adm-small" data-copy="zenOutput">Copiar</button>
+          </div>
+        </div>
+
+        <div class="detail gm-card">
+          <h3 class="stats-title">Todos los comandos <small class="muted">(CommandManager.txt)</small></h3>
+          <div id="cmdTable"></div>
+        </div>
       </section>
 
       <section data-panel="vip" class="panel" hidden>
@@ -342,6 +485,34 @@ import Layout from '../layouts/Layout.astro';
         </div>
       </form>
     </dialog>
+
+    <dialog id="charDialog" class="char-dialog" aria-labelledby="charDialogTitle">
+      <form id="charForm" novalidate>
+        <h2 id="charDialogTitle">Editar personaje</h2>
+        <p id="charDialogInfo" class="muted"></p>
+        <p id="charDialogOnline" class="notice warn" hidden></p>
+        <div class="char-grid">
+          <label>Nivel <input name="level" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label>Resets <input name="resets" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Master resets <input name="masterResets" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Puntos libres <input name="freePoints" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Fuerza <input name="strength" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label>Agilidad <input name="dexterity" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label>Vitalidad <input name="vitality" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label>Energía <input name="energy" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label data-dl-only>Command <input name="leadership" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Zen <input name="money" type="number" min="0" step="1" inputmode="numeric"></label>
+        </div>
+        <p class="muted char-hint">Los valores se guardan tal cual (no se suman). Al cambiar el nivel, la experiencia vuelve al mínimo de ese nivel.</p>
+        <label for="charReason" class="char-reason">Motivo (opcional)</label>
+        <textarea id="charReason" name="reason" rows="2" maxlength="255"></textarea>
+        <p id="charError" class="error"></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" id="charCancel">Cancelar</button>
+          <button type="submit" class="btn" id="charSave">Guardar</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 </Layout>
 
@@ -377,6 +548,10 @@ import Layout from '../layouts/Layout.astro';
     background: none; color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; opacity: 0.7;
   }
   .tab[aria-selected="true"] { border-bottom-color: var(--color-danger); color: var(--color-danger); opacity: 1; }
+  .tab-count {
+    display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px;
+    background: var(--color-error); color: #fff; font-size: 10px; line-height: 18px; text-align: center;
+  }
 
   .flash { margin: 0 0 12px; padding: 10px 12px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); line-height: 1.5; }
   .flash:empty { display: none; }
@@ -618,6 +793,83 @@ import Layout from '../layouts/Layout.astro';
   .bnf-now { display: grid; gap: 6px; font-size: 13px; }
   .bnf-now dt { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.65; }
   .bnf-now dd { margin: 0 0 6px; }
+  /* Estadísticas */
+  .stats-title { margin: 0 0 10px; padding: 0; background: none; text-align: left; color: var(--fg); font-size: 15px; }
+  .stats-title small { font-size: 11px; font-weight: 400; }
+  .stats-head { flex-wrap: wrap; align-items: center; margin-bottom: 4px; }
+  .stats-head .stats-title { margin: 0; }
+  .stats-head .seg { height: 32px; }
+  .stats-note { margin: 0 0 8px; font-size: 11px; }
+  .stats-note:empty { display: none; }
+  .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat-tile { margin: 0; padding: 12px 14px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent); background: rgba(0, 0, 0, 0.3); }
+  .stat-tile dt { font-size: 11px; opacity: 0.75; }
+  .stat-tile dd { margin: 6px 0 0; font-size: 24px; font-weight: 700; line-height: 1; color: var(--color-gold-soft); }
+  .stat-tile small { display: block; margin-top: 6px; font-size: 11px; opacity: 0.7; }
+  .ch-wrap { position: relative; }
+  .ch-svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .ch-grid { stroke: color-mix(in srgb, var(--fg) 12%, transparent); stroke-width: 1; }
+  .ch-axis { stroke: color-mix(in srgb, var(--fg) 30%, transparent); stroke-width: 1; }
+  .ch-tick { fill: color-mix(in srgb, var(--fg) 70%, transparent); font-size: 11px; }
+  .ch-label { fill: var(--fg); font-size: 12px; font-weight: 700; }
+  .ch-cross { stroke: color-mix(in srgb, var(--fg) 45%, transparent); stroke-width: 1; pointer-events: none; }
+  .ch-hover-dot { pointer-events: none; }
+  .ch-tip {
+    position: absolute; top: 0; transform: translateX(-50%); padding: 6px 9px; border-radius: 4px; pointer-events: none;
+    background: #0e0a16; border: 1px solid color-mix(in srgb, var(--fg) 35%, transparent); font-size: 12px; line-height: 1.45; white-space: nowrap;
+  }
+  .ch-table { margin-top: 8px; font-size: 12px; }
+  .ch-table summary { cursor: pointer; opacity: 0.75; }
+  .ch-table .table-scroll { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+
+  /* Herramientas GM */
+  .gm-source { font-size: 11px; }
+  .gm-card { display: grid; gap: 10px; }
+  .gm-card .stats-title { margin: 0; }
+  .gm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; align-items: end; }
+  .gm-grid label { display: grid; gap: 4px; margin: 0; font-size: 11px; font-weight: 700; }
+  .gm-grid label small { font-weight: 400; opacity: 0.7; }
+  .gm-grid .gm-wide { grid-column: 1 / -1; }
+  .gm-grid .check { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+  .gm-grid .check:has(input:disabled) { opacity: 0.4; cursor: not-allowed; }
+  .gm-card select, .gm-card input[type="text"], .gm-card input[type="search"], .gm-card input[type="number"],
+  .char-dialog input, .char-dialog textarea {
+    box-sizing: border-box; width: 100%; padding: 7px 8px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
+    background: #120c1c; color: var(--fg); font: inherit; font-weight: 400; font-size: 13px;
+  }
+  .gm-card select[size] { height: auto; }
+  .gm-card select:disabled { opacity: 0.45; }
+  .gm-info { font-size: 12px; line-height: 1.55; }
+  .gm-info:empty { display: none; }
+  .gm-info p { margin: 0 0 4px; }
+  .gm-exc { margin: 0; padding: 8px 12px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); }
+  .gm-exc legend { padding: 0 4px; font-size: 11px; font-weight: 700; }
+  .gm-exc label { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; cursor: pointer; }
+  .gm-out { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .gm-out code {
+    flex: 1 1 260px; padding: 9px 12px; border-radius: 4px; background: #05030a; border: 1px solid var(--color-primary);
+    font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: #fff; overflow-wrap: anywhere; user-select: all;
+  }
+  .gm-summary { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
+  .gm-summary:empty { display: none; }
+  .gm-hint { margin: 0; font-size: 12px; line-height: 1.5; }
+  .gm-hint code { font-family: ui-monospace, Consolas, monospace; }
+  .gm-actions { display: flex; align-items: end; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 700; border: 1px solid currentColor; }
+  .tag-gm { color: var(--color-danger); }
+  .tag-all { color: var(--color-succes); }
+  .tag-off { color: color-mix(in srgb, var(--fg) 55%, transparent); }
+
+  /* Editor de personaje */
+  .char-dialog { width: min(560px, calc(100% - 32px)); }
+  .char-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 12px; margin-top: 10px; }
+  .char-grid label { display: grid; gap: 4px; margin: 0; font-size: 11px; font-weight: 700; }
+  .char-grid input.changed { border-color: var(--color-danger); }
+  .char-hint { margin: 10px 0 0; font-size: 11px; }
+  .char-dialog .char-reason { display: block; margin: 10px 0 4px; font-size: 11px; font-weight: 700; }
+  .char-dialog .error { margin: 6px 0 0; color: var(--color-error); font-size: 12px; }
+  .char-dialog .error:empty { display: none; }
+
   .st-vigente { color: var(--color-succes); }
   .st-programada { color: var(--color-danger); }
   .st-terminada, .st-cancelada { color: color-mix(in srgb, var(--fg) 60%, transparent); }
@@ -639,6 +891,35 @@ import Layout from '../layouts/Layout.astro';
     type Payment,
     type PaymentStatus,
   } from '../lib/client/payments';
+  import { renderDailyBars, renderOnlineChart, type TimePoint } from '../lib/client/admin-charts';
+  import {
+    ACCEPT,
+    hasFiles,
+    renderChat,
+    scrollChatsToBottom,
+    takeFiles,
+    wireFileControls,
+    type ChatMessage,
+  } from '../lib/client/ticket-chat';
+  import {
+    catalog,
+    capabilities,
+    describeItem,
+    makeCommand,
+    setValue,
+    buildCommand,
+    commandStatus,
+    mapName,
+    optionText,
+    COMMAND_HELP,
+    SECTION_NAMES,
+    CLASS_LABELS,
+    MAX_ITEM_LEVEL,
+    MAX_ITEM_OPTION,
+    MAX_MAKE_COUNT,
+    type CatalogItem,
+    type CommandHelp,
+  } from '../lib/client/gm-tools';
 
   type AccountStatus = 'active' | 'banned' | 'admin';
   type CharacterStatus = 'normal' | 'banned' | 'gm';
@@ -714,6 +995,7 @@ import Layout from '../layouts/Layout.astro';
     'character.unban': 'Desban de personaje',
     'character.gm.grant': 'GM otorgado',
     'character.gm.revoke': 'GM quitado',
+    'character.edit': 'Personaje editado',
     'news.create': 'Noticia creada',
     'news.update': 'Noticia editada',
     'news.delete': 'Noticia borrada',
@@ -726,9 +1008,13 @@ import Layout from '../layouts/Layout.astro';
     'payment.deliver': 'Pago acreditado a mano',
     'payment.revoke': 'VIP de pago revocado',
     'payment.resend_mail': 'Mail de pago reenviado',
+    'ticket.reply': 'Ticket respondido',
+    'ticket.reply_close': 'Ticket respondido y cerrado',
+    'ticket.close': 'Ticket cerrado',
+    'ticket.reopen': 'Ticket reabierto',
   };
   const TARGET_LABEL: Record<string, string> = {
-    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago',
+    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago', ticket: 'ticket',
   };
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -776,6 +1062,9 @@ import Layout from '../layouts/Layout.astro';
 
   // ------------------------------------------------------------------ tabs
   const loaders: Record<string, () => void> = {
+    tickets: () => loadTickets(),
+    stats: () => loadStats(),
+    gm: () => initGmTools(),
     vip: () => loadVips(),
     payments: () => { if (!payLoaded) loadAdminPayments(); },
     online: () => loadOnline(),
@@ -798,6 +1087,200 @@ import Layout from '../layouts/Layout.astro';
   function showTab(name: string) {
     document.querySelector<HTMLButtonElement>(`.tab[data-tab="${name}"]`)?.click();
   }
+
+  // --------------------------------------------------------------- tickets
+  type Ticket = {
+    id: number; code: string; account: string; email: string | null; subject: string;
+    status: 'open' | 'closed'; lastAuthor: 'player' | 'staff'; messages: ChatMessage[];
+    closedAt: string | null; createdAt: string; updatedAt: string; ip: string | null;
+  };
+  let ticketOpen: number | null = null;
+
+  function setTicketCount(open: number) {
+    const count = $('ticketCount');
+    if (!count) return;
+    count.textContent = String(open);
+    count.toggleAttribute('hidden', open <= 0);
+  }
+
+  const ticketBadge = (t: Ticket) =>
+    t.status === 'closed'
+      ? '<span class="badge-status st-offline">Cerrado</span>'
+      : t.lastAuthor === 'staff'
+        ? '<span class="badge-status st-active">Respondido</span>'
+        : `<span class="badge-status st-banned">${t.messages.length > 1 ? 'El jugador respondió' : 'Sin responder'}</span>`;
+
+  async function loadTickets() {
+    const list = $('ticketList');
+    if (!list) return;
+    const status = ($('ticketStatus') as HTMLSelectElement | null)?.value ?? 'open';
+    list.innerHTML = '<p class="result-empty">Cargando...</p>';
+    try {
+      const [data] = await Promise.all([api<{ open: number; items: Ticket[] }>(`tickets?status=${encodeURIComponent(status)}`), loadServerClock()]);
+      setTicketCount(data.open);
+      list.innerHTML = data.items.length ? `
+        <p class="muted">${data.items.length} ticket(s). Clic en una fila para leerlo y responder.</p>
+        <div class="table-scroll">
+          <table class="adm-table">
+            <thead><tr><th>Código</th><th>Abierto</th><th>Último mensaje</th><th>Cuenta</th><th>Asunto</th><th>Mensajes</th><th>Estado</th></tr></thead>
+            <tbody>
+              ${data.items.map((t) => `
+                <tr class="clickable" data-ticket="${t.id}">
+                  <td><strong>${esc(t.code)}</strong></td>
+                  <td>${esc(formatServerDate(t.createdAt))}</td>
+                  <td>${esc(formatServerDate(t.updatedAt))}</td>
+                  <td>${esc(t.account)}</td>
+                  <td class="wrap">${esc(t.subject)}</td>
+                  <td>${t.messages.length}</td>
+                  <td>${ticketBadge(t)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>` : `<p class="result-empty">${status === 'open' ? 'No hay tickets abiertos.' : 'No hay tickets.'}</p>`;
+    } catch (error) {
+      list.innerHTML = '';
+      setFlash(error instanceof Error ? error.message : 'Error', 'error');
+    }
+  }
+
+  function renderTicket(t: Ticket) {
+    const box = $('ticketDetail');
+    if (!box) return;
+    box.innerHTML = `
+      <div class="detail" data-ticket-detail="${t.id}">
+        <div class="detail-head">
+          <h3>${esc(t.code)} ${ticketBadge(t)}</h3>
+          <div class="row-actions">
+            ${t.status === 'closed' ? '<button type="button" class="btn btn-ghost adm-small" data-ticket-act="reopen">Reabrir</button>' : ''}
+            <button type="button" class="btn btn-ghost adm-small" data-ticket-act="hide">Cerrar vista</button>
+          </div>
+        </div>
+        <dl class="detail-grid">
+          <div><dt>Cuenta</dt><dd><button type="button" class="link-button" data-open-account="${esc(t.account)}">${esc(t.account)}</button></dd></div>
+          <div><dt>Correo</dt><dd>${t.email ? `<a class="link" href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : '-'}</dd></div>
+          <div><dt>Abierto</dt><dd>${esc(formatServerDate(t.createdAt))}</dd></div>
+          <div><dt>Cerrado</dt><dd>${esc(formatServerDate(t.closedAt))}</dd></div>
+          <div><dt>IP</dt><dd>${esc(t.ip ?? '-')}</dd></div>
+        </dl>
+        <div class="tchat">
+          <div class="tchat-head">
+            <strong>${esc(t.subject)}</strong>
+            <span class="tchat-meta">${t.messages.length} mensaje(s)</span>
+          </div>
+          ${renderChat(t.messages, {
+            viewer: 'staff',
+            fileUrl: (fileId) => `/api/admin/tickets/${t.id}/attachments/${fileId}`,
+            label: (m) => (m.author === 'staff' ? `Staff · ${m.authorName ?? '-'}` : `${t.account} (jugador)`),
+            fullDate: formatServerDate,
+          })}
+          ${t.status === 'closed' ? '<p class="tchat-notice">Ticket cerrado. Si respondés sin cerrarlo, se vuelve a abrir.</p>' : ''}
+          <form class="tchat-composer" data-ticket-form>
+            <label class="sr-only" for="ticketReply">Respuesta</label>
+            <textarea id="ticketReply" rows="3" maxlength="2000"
+              placeholder="Respuesta para el jugador (la ve en Mi cuenta y le llega por correo). Ctrl+Enter envía."></textarea>
+            <div class="tchat-files" data-tchat-files></div>
+            <div class="tchat-bar">
+              <label class="tchat-attach" for="ticketFiles" title="Imágenes, PDF o TXT. Hasta 3 archivos de 2 MB.">
+                <span aria-hidden="true">📎</span> Adjuntar
+                <input id="ticketFiles" type="file" multiple accept="${ACCEPT}" data-tchat-input hidden>
+              </label>
+              <span class="tchat-status error" id="ticketError" role="alert"></span>
+              <span class="tchat-spacer"></span>
+              ${t.status === 'open' ? '<button type="button" class="btn btn-ghost adm-small" data-ticket-act="close">Cerrar sin responder</button>' : ''}
+              <button type="submit" class="btn btn-success adm-small" data-close="true">Enviar y cerrar</button>
+              <button type="submit" class="btn adm-small" data-close="false">Enviar</button>
+            </div>
+          </form>
+        </div>
+      </div>`;
+    scrollChatsToBottom(box);
+  }
+
+  async function openTicket(id: number, scroll = true) {
+    const box = $('ticketDetail');
+    if (!box) return;
+    ticketOpen = id;
+    box.innerHTML = '<div class="detail">Cargando ticket...</div>';
+    try {
+      renderTicket(await api<Ticket>(`tickets/${id}`));
+      if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      box.innerHTML = '';
+      setFlash(error instanceof Error ? error.message : 'Error', 'error');
+    }
+  }
+
+  async function ticketAction(id: number, path: 'reply' | 'reopen', body: Record<string, unknown> = {}) {
+    try {
+      const result = await api<{ message: string; ticket: Ticket }>(`tickets/${id}/${path}`, { method: 'POST', body });
+      setFlash(result.message, 'success');
+      renderTicket(result.ticket);
+      await loadTickets();
+    } catch (error) {
+      document.querySelectorAll<HTMLButtonElement | HTMLTextAreaElement | HTMLInputElement>('[data-ticket-form] :is(button, textarea, input)').forEach((b) => (b.disabled = false));
+      const out = $('ticketError');
+      if (out) out.textContent = error instanceof Error ? error.message : 'No se pudo completar la acción';
+      else setFlash(error instanceof Error ? error.message : 'Error', 'error');
+    }
+  }
+
+  $('ticketList')?.addEventListener('click', (event) => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-ticket]');
+    if (row) openTicket(Number(row.dataset.ticket));
+  });
+
+  $('ticketDetail')?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-ticket-act]');
+    if (!button || ticketOpen === null) return;
+    switch (button.dataset.ticketAct) {
+      case 'hide':
+        ticketOpen = null;
+        $('ticketDetail')!.innerHTML = '';
+        break;
+      case 'reopen':
+        ticketAction(ticketOpen, 'reopen');
+        break;
+      case 'close':
+        if (confirm('¿Cerrar el ticket sin responder? El jugador no recibe aviso.')) ticketAction(ticketOpen, 'reply', { close: true });
+        break;
+    }
+  });
+
+  $('ticketDetail')?.addEventListener('submit', async (event) => {
+    const form = (event.target as HTMLElement).closest<HTMLFormElement>('[data-ticket-form]');
+    if (!form || ticketOpen === null) return;
+    event.preventDefault();
+    const id = ticketOpen;
+    const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null;
+    const close = submitter?.dataset.close === 'true';
+    const reply = ($('ticketReply') as HTMLTextAreaElement).value.trim();
+    if (!reply && !hasFiles(form)) {
+      $('ticketError')!.textContent = 'Escribí la respuesta o adjuntá un archivo.';
+      return;
+    }
+    $('ticketError')!.textContent = '';
+    form.querySelectorAll<HTMLButtonElement | HTMLTextAreaElement | HTMLInputElement>('button, textarea, input').forEach((b) => (b.disabled = true));
+    let attachments: Awaited<ReturnType<typeof takeFiles>> = [];
+    try {
+      attachments = await takeFiles(form);
+    } catch (error) {
+      $('ticketError')!.textContent = (error as Error).message;
+      form.querySelectorAll<HTMLButtonElement | HTMLTextAreaElement | HTMLInputElement>('button, textarea, input').forEach((b) => (b.disabled = false));
+      return;
+    }
+    await ticketAction(id, 'reply', { reply, close, ...(attachments.length ? { attachments } : {}) });
+  });
+
+  const ticketDetailBox = $('ticketDetail');
+  if (ticketDetailBox) {
+    wireFileControls(ticketDetailBox, (form, text) => {
+      const out = form.querySelector<HTMLElement>('#ticketError');
+      if (out) out.textContent = text;
+    });
+  }
+
+  $('ticketStatus')?.addEventListener('change', () => loadTickets());
+  $('refreshTickets')?.addEventListener('click', () => loadTickets());
 
   // ---------------------------------------------------------------- search
   const searchResults = $('searchResults');
@@ -951,6 +1434,7 @@ import Layout from '../layouts/Layout.astro';
                     <td>${esc(c.map.name)} (${c.map.x}, ${c.map.y})</td>
                     <td>${badge(c.status)}</td>
                     <td><div class="row-actions">
+                      <button type="button" class="btn adm-small" data-act="character-edit">Editar</button>
                       ${c.status === 'banned'
                         ? '<button type="button" class="btn adm-small" data-act="character-unban">Desbanear</button>'
                         : '<button type="button" class="btn btn-danger adm-small" data-act="character-ban">Banear</button>'}
@@ -1030,6 +1514,9 @@ import Layout from '../layouts/Layout.astro';
     const enc = encodeURIComponent;
 
     switch (button.dataset.act) {
+      case 'character-edit':
+        openCharacterEditor(character!);
+        break;
       case 'account-ban':
         askConfirm({ title: `Banear cuenta ${username}`, message: 'La cuenta no podrá ingresar al juego ni a la web.', reasonRequired: true, confirmLabel: 'Banear', danger: true },
           (reason) => runAndRefresh(`accounts/${enc(username!)}/ban`, { reason }));
@@ -2114,6 +2601,421 @@ import Layout from '../layouts/Layout.astro';
       </div>`;
   }
 
+  // -------------------------------------------------------- estadísticas
+  type StatsOverview = {
+    checkedAt: string;
+    accounts: { total: number; verified: number; unverified: number; banned: number; vipActive: number; new24h: number; new7d: number; new30d: number };
+    characters: { total: number; banned: number; maxLevel: number; totalResets: number; topResets: number; byClass: { name: string; count: number }[] };
+    online: { now: number; peak24h: number | null; trackingSince: string | null };
+    guilds: number;
+    registrations: { day: string; count: number }[];
+  };
+  type OnlineHistory = { range: string; bucketMinutes: number; from: string; to: string; points: TimePoint[] };
+
+  const statTile = (label: string, value: number, note = '') =>
+    `<div class="stat-tile"><dt>${esc(label)}</dt><dd>${fmtNum(value)}</dd>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
+
+  async function loadStats() {
+    const tiles = $('statsTiles');
+    if (!tiles) return;
+    tiles.innerHTML = '<p class="result-empty">Cargando...</p>';
+    try {
+      const s = await api<StatsOverview>('stats');
+      tiles.innerHTML = `<dl class="stat-tiles">
+        ${statTile('Cuentas registradas', s.accounts.total, `${fmtNum(s.accounts.verified)} con correo verificado`)}
+        ${statTile('Personajes', s.characters.total, `${fmtNum(s.characters.maxLevel)} en nivel 400`)}
+        ${statTile('Conectados ahora', s.online.now, s.online.peak24h !== null ? `Pico 24 h: ${fmtNum(s.online.peak24h)}` : '')}
+        ${statTile('Cuentas nuevas (7 días)', s.accounts.new7d, `Hoy: ${fmtNum(s.accounts.new24h)} · 30 días: ${fmtNum(s.accounts.new30d)}`)}
+        ${statTile('VIP vigentes', s.accounts.vipActive)}
+        ${statTile('Guilds', s.guilds)}
+        ${statTile('Resets totales', s.characters.totalResets, `Máximo de un personaje: ${fmtNum(s.characters.topResets)}`)}
+        ${statTile('Baneados', s.accounts.banned + s.characters.banned, `${fmtNum(s.accounts.banned)} cuentas · ${fmtNum(s.characters.banned)} personajes`)}
+      </dl>`;
+      const since = s.online.trackingSince;
+      $('onlineChartNote')!.textContent = since
+        ? `Máximo de cuentas conectadas en cada tramo, hora del servidor. Registro desde ${fmtServerShort(since)}.`
+        : 'El registro empieza cuando la API toma la primera muestra (cada 5 minutos).';
+      const reg = $('regChart');
+      if (reg) renderDailyBars(reg, s.registrations);
+      const classes = $('classTable');
+      if (classes) {
+        classes.innerHTML = s.characters.byClass.length ? `
+          <div class="table-scroll"><table class="adm-table">
+            <thead><tr><th>Clase</th><th>Personajes</th><th>%</th></tr></thead>
+            <tbody>${s.characters.byClass.map((c) => `<tr><td>${esc(c.name)}</td><td>${fmtNum(c.count)}</td><td>${(c.count * 100 / Math.max(1, s.characters.total)).toFixed(1)}%</td></tr>`).join('')}</tbody>
+          </table></div>` : '<p class="result-empty">No hay personajes.</p>';
+      }
+      await loadOnlineChart();
+    } catch (error) {
+      tiles.innerHTML = '';
+      setFlash(error instanceof Error ? error.message : 'No se pudieron cargar las estadísticas', 'error');
+    }
+  }
+
+  function fmtServerShort(iso: string) {
+    return new Date(iso).toLocaleString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  async function loadOnlineChart() {
+    const chart = $('onlineChart');
+    if (!chart) return;
+    const range = document.querySelector<HTMLInputElement>('input[name="onlineRange"]:checked')?.value ?? '24h';
+    try {
+      const data = await api<OnlineHistory>(`stats/online?range=${encodeURIComponent(range)}`);
+      renderOnlineChart(chart, data.points, data);
+    } catch (error) {
+      chart.innerHTML = '';
+      setFlash(error instanceof Error ? error.message : 'No se pudo cargar el gráfico', 'error');
+    }
+  }
+
+  $('refreshStats')?.addEventListener('click', () => loadStats());
+  document.querySelectorAll<HTMLInputElement>('input[name="onlineRange"]').forEach((input) =>
+    input.addEventListener('change', () => loadOnlineChart()));
+
+  // ------------------------------------------------------- herramientas GM
+  let gmReady = false;
+
+  function initGmTools() {
+    if (gmReady) return;
+    gmReady = true;
+    $('gmSource')!.textContent = `Datos de mu-server-config (${new Date(catalog.generatedAt).toLocaleDateString('es-AR')})`;
+    renderGmWarnings();
+    initItemBuilder();
+    initCommandBuilder();
+    renderCommandTable();
+    initZen();
+  }
+
+  /** Avisos que salen de la configuración del servidor (CommandManager.txt). */
+  function renderGmWarnings() {
+    const warnings: string[] = [];
+    const money = commandStatus('/money');
+    if (money.row && money.row.enabled.some(Boolean) && money.row.gmLevel === null) {
+      warnings.push('<strong>/money está habilitado para todos los jugadores</strong> (sin nivel de GM en CommandManager.txt): cualquiera puede sumarse hasta 2.000.000.000 de zen. Si no es a propósito, poné 8 en la columna GMLevel o 0 en AL0–AL3 y reiniciá el GameServer.');
+    }
+    $('gmWarnings')!.innerHTML = warnings.map((w) => `<p class="notice bad">${w}</p>`).join('');
+  }
+
+  // ---- generador de items
+  let currentItem: CatalogItem | null = null;
+
+  function initItemBuilder() {
+    const section = $('itemSection') as HTMLSelectElement;
+    const sections = [...new Set(catalog.items.map((i) => i.section))].sort((a, b) => a - b);
+    section.innerHTML = '<option value="">Todos</option>' + sections.map((s) => `<option value="${s}">${s} · ${esc(SECTION_NAMES[s] ?? '')}</option>`).join('');
+    section.addEventListener('change', fillItemList);
+    $('itemSearch')?.addEventListener('input', fillItemList);
+    $('itemSelect')?.addEventListener('change', () => {
+      const [s, i] = ($('itemSelect') as HTMLSelectElement).value.split(':').map(Number);
+      currentItem = catalog.items.find((it) => it.section === s && it.index === i) ?? null;
+      setupItemOptions();
+    });
+    ['itemLevel', 'itemCount', 'itemOption', 'itemSet', 'itemSkill', 'itemLuck'].forEach((id) =>
+      $(id)?.addEventListener('input', updateMake));
+    $('itemExc')?.addEventListener('change', updateMake);
+    fillItemList();
+  }
+
+  function fillItemList() {
+    const section = ($('itemSection') as HTMLSelectElement).value;
+    const q = ($('itemSearch') as HTMLInputElement).value.trim().toLowerCase();
+    const list = catalog.items.filter((i) =>
+      (section === '' || i.section === Number(section)) && (!q || i.name.toLowerCase().includes(q)));
+    const select = $('itemSelect') as HTMLSelectElement;
+    select.innerHTML = list.map((i) =>
+      `<option value="${i.section}:${i.index}">${esc(i.name)} (${i.section} ${i.index})</option>`).join('');
+    if (currentItem && list.includes(currentItem)) select.value = `${currentItem.section}:${currentItem.index}`;
+    if (!list.length) select.innerHTML = '<option disabled>Sin resultados</option>';
+  }
+
+  function setupItemOptions() {
+    const item = currentItem;
+    const info = $('itemInfo')!;
+    if (!item) { info.innerHTML = ''; updateMake(); return; }
+    const caps = capabilities(item);
+    const classes = item.classes
+      ? Object.entries(item.classes).filter(([, v]) => v > 0).map(([c, v]) => `${CLASS_LABELS[c]}${v > 1 ? ' (2da clase)' : ''}`).join(', ') || 'Ninguna'
+      : 'Todas';
+    info.innerHTML = `<p><strong>${esc(item.name)}</strong> · sección ${item.section}, índice ${item.index} · tamaño ${item.size[0]}×${item.size[1]}${item.reqLevel ? ` · nivel requerido ${item.reqLevel}` : ''} · clases: ${esc(classes)}</p>
+      ${caps.fixed.length ? `<p class="muted">Opciones fijas del item: ${caps.fixed.map((r) => esc(optionText(r.option, r.value))).join(' · ')}</p>` : ''}`;
+
+    const level = $('itemLevel') as HTMLSelectElement;
+    level.innerHTML = Array.from({ length: MAX_ITEM_LEVEL + 1 }, (_, l) => {
+      const name = caps.levelNames.find((n) => n.level === l)?.name;
+      return `<option value="${l}">${name ? `${l} · ${esc(name)}` : `+${l}`}</option>`;
+    }).join('');
+
+    const option = $('itemOption') as HTMLSelectElement;
+    option.disabled = !caps.additional;
+    option.innerHTML = caps.additional
+      ? Array.from({ length: MAX_ITEM_OPTION + 1 }, (_, n) => `<option value="${n}">${n === 0 ? 'Sin opción' : `+${n} · ${esc(optionText(caps.additional!.row.option, caps.additional!.row.value * n))}`}</option>`).join('')
+      : '<option value="0">No tiene</option>';
+
+    const set = $('itemSet') as HTMLSelectElement;
+    set.disabled = !caps.set;
+    set.innerHTML = '<option value="0">No</option>' + (caps.set
+      ? caps.set.tiers.flatMap((tier, t) => tier ? [1, 2].map((bonus) =>
+          `<option value="${setValue((t + 1) as 1 | 2, bonus as 1 | 2)}">${esc(tier.name)} · stat +${bonus * 5}</option>`) : []).join('')
+      : '');
+
+    const skill = $('itemSkill') as HTMLInputElement;
+    skill.disabled = !caps.skill; skill.checked = caps.skill;
+    const luck = $('itemLuck') as HTMLInputElement;
+    luck.disabled = !caps.luck; luck.checked = false;
+
+    $('itemExcBox')!.hidden = !caps.excellent.length;
+    $('itemExc')!.innerHTML = caps.excellent.map(({ bit, row }) =>
+      `<label><input type="checkbox" value="${bit}"> ${esc(optionText(row.option, row.value))} <span class="muted">(${bit})</span></label>`).join('');
+    updateMake();
+  }
+
+  function updateMake() {
+    const out = $('makeOutput')!;
+    const summary = $('makeSummary')!;
+    const item = currentItem;
+    if (!item) { out.textContent = 'Elegí un item de la lista'; summary.innerHTML = ''; return; }
+    const caps = capabilities(item);
+    const exc = [...document.querySelectorAll<HTMLInputElement>('#itemExc input:checked')].reduce((sum, i) => sum + Number(i.value), 0);
+    const countInput = $('itemCount') as HTMLInputElement;
+    const count = Math.min(MAX_MAKE_COUNT, Math.max(1, Math.floor(Number(countInput.value) || 1)));
+    const params = {
+      count,
+      section: item.section,
+      index: item.index,
+      level: Number(($('itemLevel') as HTMLSelectElement).value) || 0,
+      skill: caps.skill && ($('itemSkill') as HTMLInputElement).checked,
+      luck: !!caps.luck && ($('itemLuck') as HTMLInputElement).checked,
+      option: caps.additional ? Number(($('itemOption') as HTMLSelectElement).value) || 0 : 0,
+      exc,
+      set: caps.set ? Number(($('itemSet') as HTMLSelectElement).value) || 0 : 0,
+    };
+    out.textContent = makeCommand(params);
+    summary.innerHTML = describeItem(item, params, caps).map((l) => `<li>${esc(l)}</li>`).join('');
+  }
+
+  // ---- armador de comandos
+  const COMMAND_GROUPS: { label: string; filter: (gm: boolean) => boolean }[] = [
+    { label: 'Comandos de GM', filter: (gm) => gm },
+    { label: 'Comandos de jugadores', filter: (gm) => !gm },
+  ];
+
+  function initCommandBuilder() {
+    const select = $('cmdSelect') as HTMLSelectElement;
+    const known = catalog.commands.filter((c) => COMMAND_HELP[c.syntax] && c.syntax !== '/make');
+    select.innerHTML = COMMAND_GROUPS.map((g) => {
+      const list = known.filter((c) => g.filter(c.gmLevel !== null));
+      return `<optgroup label="${g.label}">${list.map((c) =>
+        `<option value="${esc(c.syntax)}">${esc(c.syntax)} · ${esc(COMMAND_HELP[c.syntax].title)}${c.enabled.some(Boolean) ? '' : ' (deshabilitado)'}</option>`).join('')}</optgroup>`;
+    }).join('');
+    select.value = '/track';
+    select.addEventListener('change', renderCommandForm);
+    $('cmdForm')?.addEventListener('input', updateCommand);
+    $('cmdForm')?.addEventListener('submit', (e) => e.preventDefault());
+    renderCommandForm();
+  }
+
+  function argInput(help: CommandHelp, i: number) {
+    const a = help.args[i];
+    const range = `${a.min !== undefined ? ` min="${a.min}"` : ''}${a.max !== undefined ? ` max="${a.max}"` : ''}`;
+    let control: string;
+    switch (a.kind) {
+      case 'map':
+        control = `<select name="${a.name}">${catalog.maps.map((m) => `<option value="${m.number}">${m.number} · ${esc(m.name)}</option>`).join('')}</select>`;
+        break;
+      case 'move':
+        control = `<select name="${a.name}">${catalog.moves.map((m) => `<option value="${esc(m.name)}">${esc(m.name)} (${fmtNum(m.money)} zen${m.minLevel ? `, nivel ${m.minLevel}` : ''})</option>`).join('')}</select>`;
+        break;
+      case 'monster':
+        control = `<input name="${a.name}" type="number" list="monsterList" step="1" placeholder="Número"${help.syntax === '/skin' ? ' min="-1"' : ' min="0"'}>`;
+        break;
+      case 'choice':
+        control = `<select name="${a.name}">${(a.choices ?? []).map((c) => `<option value="${esc(c.value)}">${esc(c.label)}</option>`).join('')}</select>`;
+        break;
+      case 'number':
+        control = `<input name="${a.name}" type="number" step="1" inputmode="numeric"${range}>`;
+        break;
+      default:
+        control = `<input name="${a.name}" type="text" autocomplete="off"${a.kind === 'player' ? ' maxlength="10"' : ''}>`;
+    }
+    return `<label class="${a.rest || a.kind === 'move' ? 'gm-wide' : ''}">${esc(a.label)}${a.help ? ` <small>${esc(a.help)}</small>` : ''}${control}</label>`;
+  }
+
+  function renderCommandForm() {
+    const syntax = ($('cmdSelect') as HTMLSelectElement).value;
+    const help = COMMAND_HELP[syntax];
+    const status = commandStatus(syntax);
+    const row = status.row;
+    const who = !row ? '' : row.gmLevel !== null ? `<span class="tag tag-gm">GM nivel ${row.gmLevel}+</span>` : '<span class="tag tag-all">Todos los jugadores</span>';
+    const off = status.enabled ? '' : ' <span class="tag tag-off">Deshabilitado en CommandManager.txt</span>';
+    const cost = row && row.money.some((m) => m > 0) ? ` · cuesta ${row.money.map(fmtNum).join(' / ')} zen (FREE / VIP...)` : '';
+    $('cmdHelp')!.innerHTML = `<p>${who}${off}${cost}</p><p>${esc(help.description)}</p>${(help.notes ?? []).map((n) => `<p class="muted">${esc(n)}</p>`).join('')}`;
+    const form = $('cmdForm')!;
+    form.innerHTML = help.args.map((_, i) => argInput(help, i)).join('')
+      + (help.args.some((a) => a.kind === 'monster') ? `<datalist id="monsterList">${catalog.monsters.map((m) => `<option value="${m.index}">${esc(m.name)}${m.npc ? ' (NPC)' : ` · nivel ${m.level}`}</option>`).join('')}</datalist>` : '');
+    if (help.args.some((a) => a.kind === 'map')) {
+      form.insertAdjacentHTML('beforeend', `<label class="gm-wide">Atajo: destino conocido <small>(completa mapa, X e Y con el punto de llegada de Move.txt/Gate.txt)</small>
+        <select data-dest><option value="">Elegir...</option>${catalog.moves.filter((m) => m.map !== null).map((m, i) => `<option value="${i}">${esc(m.name)} · ${esc(mapName(m.map!))} (${m.x}, ${m.y})</option>`).join('')}</select></label>`);
+      form.querySelector<HTMLSelectElement>('[data-dest]')?.addEventListener('change', (e) => {
+        const dest = catalog.moves.filter((m) => m.map !== null)[Number((e.target as HTMLSelectElement).value)];
+        if (!dest) return;
+        (form.querySelector('[name="map"]') as HTMLSelectElement).value = String(dest.map);
+        (form.querySelector('[name="x"]') as HTMLInputElement).value = String(dest.x);
+        (form.querySelector('[name="y"]') as HTMLInputElement).value = String(dest.y);
+        updateCommand();
+      });
+    }
+    updateCommand();
+  }
+
+  function updateCommand() {
+    const syntax = ($('cmdSelect') as HTMLSelectElement).value;
+    const help = COMMAND_HELP[syntax];
+    const data = new FormData($('cmdForm') as HTMLFormElement);
+    const values: Record<string, string> = {};
+    for (const a of help.args) values[a.name] = String(data.get(a.name) ?? '').replace(a.rest ? /^\s+/ : /\s+/g, '');
+    $('cmdOutput')!.textContent = buildCommand(help, values);
+  }
+
+  function renderCommandTable() {
+    const rows = catalog.commands.slice().sort((a, b) => Number(a.gmLevel === null) - Number(b.gmLevel === null) || a.index - b.index);
+    $('cmdTable')!.innerHTML = `
+      <div class="table-scroll"><table class="adm-table">
+        <thead><tr><th>Comando</th><th>Qué hace</th><th>Quién</th><th>Estado</th><th>Costo (FREE)</th></tr></thead>
+        <tbody>${rows.map((c) => {
+          const help = COMMAND_HELP[c.syntax];
+          return `<tr>
+            <td><code>${esc(c.syntax)}</code></td>
+            <td class="wrap">${help ? esc(help.title) : '<span class="muted">Sin ayuda: no figura en el código del servidor revisado</span>'}</td>
+            <td>${c.gmLevel !== null ? `<span class="tag tag-gm">GM ${c.gmLevel}+</span>` : '<span class="tag tag-all">Todos</span>'}</td>
+            <td>${c.enabled.some(Boolean) ? 'Habilitado' : '<span class="tag tag-off">Deshabilitado</span>'}</td>
+            <td>${c.money[0] ? `${fmtNum(c.money[0])} zen` : '-'}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>`;
+  }
+
+  // ---- zen
+  function initZen() {
+    const form = $('zenForm') as HTMLFormElement;
+    const update = () => {
+      const data = new FormData(form);
+      const name = String(data.get('name') ?? '').trim();
+      const amount = String(data.get('amount') ?? '').trim();
+      $('zenOutput')!.textContent = ['/setmoney', name, amount].filter(Boolean).join(' ');
+    };
+    form.addEventListener('input', update);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const name = String(data.get('name') ?? '').trim();
+      const amount = String(data.get('amount') ?? '').trim();
+      if (!name) { setFlash('Escribí el nombre del personaje.', 'error'); return; }
+      openCharacterEditor(name, amount !== '' ? { money: Number(amount) } : undefined);
+    });
+  }
+
+  document.addEventListener('click', async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-copy]');
+    if (!button) return;
+    const text = $(button.dataset.copy!)?.textContent ?? '';
+    try {
+      await navigator.clipboard.writeText(text);
+      const old = button.textContent;
+      button.textContent = 'Copiado';
+      setTimeout(() => { button.textContent = old; }, 1200);
+    } catch {
+      setFlash('No se pudo copiar: seleccioná el texto y copialo a mano.', 'error');
+    }
+  });
+
+  // ------------------------------------------------------ editor personaje
+  type CharacterEdit = {
+    name: string; account: string; className: string; isDarkLord: boolean; online: boolean;
+    level: number; freePoints: number; strength: number; dexterity: number; vitality: number; energy: number;
+    leadership: number; resets: number; masterResets: number; money: number;
+    limits: { maxLevel: number; maxStat: number; maxMoney: number; resetLimit: number };
+  };
+  const CHAR_FIELDS = ['level', 'resets', 'masterResets', 'freePoints', 'strength', 'dexterity', 'vitality', 'energy', 'leadership', 'money'] as const;
+  const charDialog = $('charDialog') as HTMLDialogElement | null;
+  let charEditing: CharacterEdit | null = null;
+
+  async function openCharacterEditor(name: string, preset?: Partial<Record<(typeof CHAR_FIELDS)[number], number>>) {
+    if (!charDialog) return;
+    try {
+      const c = await api<CharacterEdit>(`characters/${encodeURIComponent(name)}`);
+      charEditing = c;
+      const form = $('charForm') as HTMLFormElement;
+      $('charDialogTitle')!.textContent = `Editar ${c.name}`;
+      $('charDialogInfo')!.textContent = `${c.className} · cuenta ${c.account}`;
+      const online = $('charDialogOnline')!;
+      online.hidden = !c.online;
+      online.textContent = c.online
+        ? `La cuenta está conectada: el juego pisaría los cambios al salir. Desconectala con /disconnect ${c.name} y volvé a abrir el editor.`
+        : '';
+      const max: Record<string, number> = {
+        level: c.limits.maxLevel, money: c.limits.maxMoney, resets: 10000, masterResets: 10000, freePoints: 1000000,
+        strength: c.limits.maxStat, dexterity: c.limits.maxStat, vitality: c.limits.maxStat, energy: c.limits.maxStat, leadership: c.limits.maxStat,
+      };
+      for (const field of CHAR_FIELDS) {
+        const input = form.elements.namedItem(field) as HTMLInputElement;
+        input.value = String(preset?.[field] ?? c[field]);
+        input.max = String(max[field]);
+        input.disabled = c.online;
+        input.classList.toggle('changed', input.value !== String(c[field]));
+      }
+      form.querySelector<HTMLElement>('[data-dl-only]')!.hidden = !c.isDarkLord;
+      ($('charReason') as HTMLTextAreaElement).value = '';
+      $('charError')!.textContent = '';
+      ($('charSave') as HTMLButtonElement).disabled = c.online;
+      charDialog.showModal();
+    } catch (error) {
+      setFlash(error instanceof Error ? error.message : 'No se pudo abrir el personaje', 'error');
+    }
+  }
+
+  $('charCancel')?.addEventListener('click', () => charDialog?.close());
+  $('charForm')?.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement;
+    const field = input.name as (typeof CHAR_FIELDS)[number];
+    if (charEditing && (CHAR_FIELDS as readonly string[]).includes(field)) {
+      input.classList.toggle('changed', input.value !== String(charEditing[field]));
+    }
+  });
+  $('charForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const c = charEditing;
+    if (!c) return;
+    const form = event.target as HTMLFormElement;
+    const body: Record<string, unknown> = {};
+    for (const field of CHAR_FIELDS) {
+      const input = form.elements.namedItem(field) as HTMLInputElement;
+      if (field === 'leadership' && !c.isDarkLord) continue;
+      const value = Number(input.value);
+      if (input.value.trim() === '' || !Number.isInteger(value) || value < Number(input.min || 0) || value > Number(input.max)) {
+        $('charError')!.textContent = `Valor inválido en "${input.closest('label')?.firstChild?.textContent?.trim()}" (entre ${input.min || 0} y ${fmtNum(Number(input.max))}).`;
+        input.focus();
+        return;
+      }
+      if (value !== c[field]) body[field] = value;
+    }
+    if (!Object.keys(body).length) { $('charError')!.textContent = 'No cambiaste ningún valor.'; return; }
+    const reason = ($('charReason') as HTMLTextAreaElement).value.trim();
+    if (reason) body.reason = reason;
+    const save = $('charSave') as HTMLButtonElement;
+    save.disabled = true;
+    try {
+      const result = await api<{ message: string }>(`characters/${encodeURIComponent(c.name)}/edit`, { method: 'POST', body });
+      charDialog?.close();
+      setFlash(result.message, 'success');
+      if (currentAccount === c.account) await openAccount(c.account);
+    } catch (error) {
+      $('charError')!.textContent = error instanceof Error ? error.message : 'No se pudo guardar';
+    } finally {
+      save.disabled = false;
+    }
+  });
+
   // ------------------------------------------------------------------ init
   getSession().then((session) => {
     if (!isAdmin(session)) return showDenied();
@@ -2121,5 +3023,17 @@ import Layout from '../layouts/Layout.astro';
     $('adminApp')?.removeAttribute('hidden');
     const name = $('adminName');
     if (name && session.authenticated) name.textContent = session.user.username;
+    // Al entrar: si hay tickets sin cerrar se muestran primero
+    api<{ open: number; waiting: number }>('tickets/summary')
+      .then(({ open, waiting }) => {
+        setTicketCount(open);
+        if (location.hash === '#tickets' || open > 0) {
+          showTab('tickets');
+          if (open > 0) {
+            setFlash(`Hay ${open} ticket(s) abierto(s)${waiting ? `, ${waiting} esperando respuesta del staff` : ''}.`);
+          }
+        }
+      })
+      .catch(() => { /* el panel sigue funcionando sin el resumen */ });
   });
 </script>

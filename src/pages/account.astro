@@ -4,6 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import PageHeading from '../components/PageHeading.astro';
 import CountrySelect from '../components/CountrySelect.astro';
 import PhoneInput from '../components/PhoneInput.astro';
+import '../assets/styles/ticket-chat.css';
 
 const commands = [
   ['/reset', 'Reiniciar el personaje'],
@@ -165,12 +166,30 @@ const commands = [
             <p>¿Encontraste un problema o necesitás ayuda? Mandale un mensaje al staff.</p>
             <form id="supportForm" class="stack-form">
               <label for="supportSubject">Asunto</label>
-              <input id="supportSubject" name="subject" type="text" placeholder="Ej: No puedo entrar al servidor" required>
+              <input id="supportSubject" name="subject" type="text" minlength="3" maxlength="120" placeholder="Ej: No puedo entrar al servidor" required>
               <label for="supportMessage">Mensaje</label>
-              <textarea id="supportMessage" name="message" rows="5" placeholder="Contanos qué pasó..." required></textarea>
-              <button type="submit" class="btn">Preparar ticket</button>
+              <textarea id="supportMessage" name="message" rows="5" minlength="10" maxlength="2000" placeholder="Contanos qué pasó..." required></textarea>
+              <div class="tchat-files" data-tchat-files></div>
+              <div class="tchat-bar">
+                <label class="tchat-attach" for="supportFiles" title="Imágenes, PDF o TXT. Hasta 3 archivos de 2 MB.">
+                  <span aria-hidden="true">📎</span> Adjuntar comprobante
+                  <input id="supportFiles" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain" data-tchat-input hidden>
+                </label>
+                <span class="tchat-hint">Imágenes, PDF o TXT · hasta 3 de 2 MB</span>
+                <span class="tchat-spacer"></span>
+                <button type="submit" class="btn" id="supportSubmit">Enviar ticket</button>
+              </div>
             </form>
-            <p class="support-note">Se abre tu aplicación de correo con el ticket listo para enviar.</p>
+            <p id="supportMessageOut" class="message" role="status" aria-live="polite"></p>
+            <p class="support-note">Te llega una copia por correo. Las respuestas del staff aparecen en "Mis tickets" y podés contestarlas ahí mismo, como en un chat.</p>
+          </div>
+
+          <div class="panel tickets-panel">
+            <div class="panel-bar">
+              <h2>Mis tickets</h2>
+              <button type="button" id="refreshTickets" class="link-button">Actualizar</button>
+            </div>
+            <div id="ticketList"><p class="note-muted">Cargando tickets...</p></div>
           </div>
         </section>
       </div>
@@ -352,6 +371,8 @@ const commands = [
   code { color: var(--color-danger); }
   .link { color: var(--fg); }
   .support-note { font-size: 11px; opacity: 0.8; }
+  .tickets-panel { grid-column: 1 / -1; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   @media (max-width: 600px) {
     .account-hero { flex-direction: column; align-items: stretch; }
@@ -464,7 +485,6 @@ const commands = [
   import { loadServerClock } from '../lib/client/server-clock';
   import { countryPicker } from '../lib/client/country-picker';
   import { phoneInput } from '../lib/client/phone-input';
-  import { config } from '../constants/config';
   import {
     STATUS_LABELS,
     deliveryText,
@@ -474,6 +494,16 @@ const commands = [
     statusTone,
     type Payment,
   } from '../lib/client/payments';
+  import {
+    ACCEPT,
+    clearFiles,
+    hasFiles,
+    renderChat,
+    scrollChatsToBottom,
+    takeFiles,
+    wireFileControls,
+    type ChatMessage,
+  } from '../lib/client/ticket-chat';
 
   type Stats = { strength: number; dexterity: number; vitality: number; energy: number; leadership: number };
   type Character = {
@@ -997,6 +1027,10 @@ const commands = [
       profileLoaded = true;
       loadProfile();
     }
+    if (name === 'ayuda' && !ticketsLoaded) {
+      ticketsLoaded = true;
+      loadTickets();
+    }
   }
 
   const tabList = document.querySelector<HTMLElement>('.account-tabs');
@@ -1022,15 +1056,171 @@ const commands = [
     loadAccount();
   });
 
-  $('supportForm')?.addEventListener('submit', (event) => {
+  // ------------------------------------------------------------ tickets
+  type Ticket = {
+    code: string; subject: string; status: 'open' | 'closed' | string; lastAuthor: 'player' | 'staff' | string;
+    messages: ChatMessage[]; closedAt: string | null; createdAt: string; updatedAt: string;
+  };
+  const ticketList = $('ticketList');
+  const supportOut = $('supportMessageOut');
+  const supportForm = $<HTMLFormElement>('supportForm');
+  let ticketsLoaded = false;
+  /** Tickets desplegados y borradores: se conservan al volver a dibujar la lista. */
+  const expandedTickets = new Set<string>();
+  const drafts = new Map<string, string>();
+  const ticketNotes = new Map<string, { text: string; type: 'success' | 'error' }>();
+
+  function ticketState(t: Ticket): [string, string] {
+    if (t.status !== 'open') return ['muted', 'Cerrado'];
+    return t.lastAuthor === 'staff' ? ['ok', 'El staff respondió'] : ['warn', 'Esperando al staff'];
+  }
+
+  const fileUrl = (code: string) => (id: number) => `/api/account/tickets/${encodeURIComponent(code)}/attachments/${id}`;
+
+  function renderTickets(tickets: Ticket[]) {
+    if (!ticketList) return;
+    if (!tickets.length) {
+      ticketList.innerHTML = '<p class="note-muted">Todavía no abriste tickets.</p>';
+      return;
+    }
+    // Sin nada desplegado, se abre el más reciente
+    if (!expandedTickets.size) expandedTickets.add(tickets[0].code);
+    ticketList.innerHTML = `<div class="tlist">${tickets
+      .map((t) => {
+        const [tone, label] = ticketState(t);
+        const note = ticketNotes.get(t.code);
+        const closed = t.status !== 'open';
+        return `
+          <details class="tlist-item" data-ticket-code="${esc(t.code)}" ${expandedTickets.has(t.code) ? 'open' : ''}>
+            <summary>
+              <strong>${esc(t.subject)}</strong>
+              <span class="tstatus ${tone}">${label}</span>
+              <span class="tlist-meta">${esc(t.code)} · ${t.messages.length} mensaje(s)</span>
+            </summary>
+            <div class="tchat">
+              ${renderChat(t.messages, {
+                viewer: 'player',
+                fileUrl: fileUrl(t.code),
+                label: (m) => (m.author === 'staff' ? 'Staff Mu Campana' : 'Vos'),
+                fullDate: formatServerDate,
+              })}
+              ${closed ? '<p class="tchat-notice">El staff cerró este ticket. Si respondés, se vuelve a abrir.</p>' : ''}
+              <form class="tchat-composer" data-reply-ticket="${esc(t.code)}">
+                <label class="sr-only" for="reply-${esc(t.code)}">Tu respuesta</label>
+                <textarea id="reply-${esc(t.code)}" name="message" rows="2" maxlength="2000"
+                  placeholder="Escribí un mensaje...  (Ctrl+Enter para enviar)">${esc(drafts.get(t.code) ?? '')}</textarea>
+                <div class="tchat-files" data-tchat-files></div>
+                <div class="tchat-bar">
+                  <label class="tchat-attach" for="reply-${esc(t.code)}-files" title="Imágenes, PDF o TXT. Hasta 3 archivos de 2 MB.">
+                    <span aria-hidden="true">📎</span> Adjuntar
+                    <input id="reply-${esc(t.code)}-files" type="file" multiple accept="${ACCEPT}" data-tchat-input hidden>
+                  </label>
+                  <span class="tchat-status message ${note?.type ?? ''}" role="status" aria-live="polite">${esc(note?.text ?? '')}</span>
+                  <span class="tchat-spacer"></span>
+                  <button type="submit" class="btn">Enviar</button>
+                </div>
+              </form>
+            </div>
+          </details>`;
+      })
+      .join('')}</div>`;
+    scrollChatsToBottom(ticketList);
+  }
+
+  ticketList?.addEventListener('toggle', (event) => {
+    const details = event.target as HTMLDetailsElement;
+    const code = details.dataset?.ticketCode;
+    if (!code) return;
+    if (details.open) {
+      expandedTickets.add(code);
+      scrollChatsToBottom(details);
+    } else expandedTickets.delete(code);
+  }, true);
+
+  ticketList?.addEventListener('input', (event) => {
+    const textarea = event.target as HTMLTextAreaElement;
+    const code = textarea.closest<HTMLFormElement>('[data-reply-ticket]')?.dataset.replyTicket;
+    if (code) drafts.set(code, textarea.value);
+  });
+
+  ticketList?.addEventListener('submit', async (event) => {
+    const form = (event.target as HTMLElement).closest<HTMLFormElement>('[data-reply-ticket]');
+    if (!form) return;
     event.preventDefault();
-    const data = new FormData(event.currentTarget as HTMLFormElement);
-    const account = state?.account;
-    const subject = encodeURIComponent(`[Soporte] ${data.get('subject')}`);
-    const body = encodeURIComponent(
-      `Usuario: ${account?.username ?? ''}\nCorreo: ${account?.email ?? ''}\nNivel de cuenta: ${account?.accountLevel ?? 0}\n\n${data.get('message')}`,
-    );
-    window.location.href = `mailto:${config.contact.email}?subject=${subject}&body=${body}`;
+    const code = form.dataset.replyTicket!;
+    const message = form.querySelector('textarea')!.value.trim();
+    const out = form.querySelector<HTMLElement>('.tchat-status');
+    if (!message && !hasFiles(form)) return setMessage(out, 'Escribí un mensaje o adjuntá un archivo.', 'error');
+    const controls = form.querySelectorAll<HTMLButtonElement | HTMLTextAreaElement | HTMLInputElement>('button, textarea, input');
+    controls.forEach((el) => (el.disabled = true));
+    setMessage(out, 'Enviando...');
+    try {
+      const attachments = await takeFiles(form);
+      const result = await api<{ message: string }>(`/tickets/${encodeURIComponent(code)}/reply`, {
+        method: 'POST',
+        body: { message, ...(attachments.length ? { attachments } : {}) },
+      });
+      drafts.delete(code);
+      clearFiles(form);
+      ticketNotes.set(code, { text: result.message, type: 'success' });
+      await loadTickets();
+    } catch (error) {
+      controls.forEach((el) => (el.disabled = false));
+      setMessage(out, (error as Error).message, 'error');
+    }
+  });
+
+  async function loadTickets() {
+    try {
+      const [tickets] = await Promise.all([api<Ticket[]>('/tickets'), loadServerClock()]);
+      renderTickets(tickets);
+    } catch (error) {
+      if (sessionExpired) return;
+      if (ticketList) ticketList.innerHTML = `<p class="message error">${esc((error as Error).message)}</p>`;
+    }
+  }
+
+  $('refreshTickets')?.addEventListener('click', () => {
+    ticketNotes.clear();
+    loadTickets();
+  });
+
+  // Adjuntos: un solo listener para el formulario nuevo y los de cada ticket
+  const helpPanel = $('ayuda');
+  if (helpPanel) {
+    wireFileControls(helpPanel, (form, text) => {
+      setMessage(form === supportForm ? supportOut : form.querySelector<HTMLElement>('.tchat-status'), text, 'error');
+    });
+  }
+
+  supportForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = supportForm;
+    const data = new FormData(form);
+    const subject = String(data.get('subject') ?? '').trim();
+    const message = String(data.get('message') ?? '').trim();
+    if (subject.length < 3) return setMessage(supportOut, 'El asunto debe tener al menos 3 caracteres.', 'error');
+    if (message.length < 10) return setMessage(supportOut, 'Contanos un poco más (al menos 10 caracteres).', 'error');
+    const submit = $<HTMLButtonElement>('supportSubmit');
+    if (submit) submit.disabled = true;
+    setMessage(supportOut, 'Enviando...');
+    try {
+      const attachments = await takeFiles(form);
+      const result = await api<{ message: string; ticket: Ticket }>('/tickets', {
+        method: 'POST',
+        body: { subject, message, ...(attachments.length ? { attachments } : {}) },
+      });
+      expandedTickets.add(result.ticket.code);
+      form.reset();
+      clearFiles(form);
+      setMessage(supportOut, result.message, 'success');
+      await loadTickets();
+      ticketList?.querySelector(`[data-ticket-code="${CSS.escape(result.ticket.code)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      setMessage(supportOut, (error as Error).message, 'error');
+    } finally {
+      if (submit) submit.disabled = false;
+    }
   });
 
   getSession().then((session) => {

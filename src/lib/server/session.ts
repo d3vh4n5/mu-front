@@ -120,6 +120,19 @@ export async function proxyAuthenticated({ path, method, request, cookies, clien
 
     if (response.status === 401) clearSessionCookie(cookies);
 
+    // Archivos (adjuntos de tickets): se pasan tal cual, con sus headers
+    const type = response.headers.get('content-type') ?? '';
+    if (response.ok && type && !type.includes('application/json')) {
+      const headers: Record<string, string> = {
+        'Content-Type': type,
+        'Cache-Control': response.headers.get('cache-control') ?? 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      };
+      const disposition = response.headers.get('content-disposition');
+      if (disposition) headers['Content-Disposition'] = disposition;
+      return new Response(await response.arrayBuffer(), { status: response.status, headers });
+    }
+
     const text = await response.text();
     return new Response(text || '{}', {
       status: response.status,

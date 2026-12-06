@@ -128,6 +128,21 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
 </header>
 
 <style>
+    /* Aviso de tickets abiertos (lo agrega el script, por eso :global) */
+    :global(.ticket-badge) {
+        display: inline-block;
+        min-width: 18px;
+        padding: 0 5px;
+        border-radius: 9px;
+        background: var(--color-error);
+        color: #fff;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 18px;
+        text-align: center;
+        vertical-align: middle;
+    }
+
     /* ---------- Barra de navegación ---------- */
     .site-nav {
         position: fixed;
@@ -634,8 +649,32 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
             link.textContent = 'Mi cuenta';
         });
         document.querySelectorAll('.js-logout').forEach((el) => el.removeAttribute('hidden'));
-        if (isAdmin(session)) document.querySelectorAll('.js-admin').forEach((el) => el.removeAttribute('hidden'));
+        if (isAdmin(session)) {
+            document.querySelectorAll('.js-admin').forEach((el) => el.removeAttribute('hidden'));
+            showOpenTickets();
+        }
     });
+
+    /** Admins: cantidad de tickets abiertos junto al link "Admin" (lleva a la pestaña Tickets). */
+    async function showOpenTickets() {
+        try {
+            const response = await fetch('/api/admin/tickets/summary', { credentials: 'same-origin', cache: 'no-store' });
+            if (!response.ok) return;
+            const { open } = (await response.json()) as { open?: number };
+            if (!open || open <= 0) return;
+            document.querySelectorAll<HTMLAnchorElement>('.js-admin a[href="/admin"]').forEach((link) => {
+                link.href = '/admin#tickets';
+                const badge = document.createElement('span');
+                badge.className = 'ticket-badge';
+                badge.textContent = String(open);
+                badge.title = `${open} ticket(s) de soporte abierto(s)`;
+                link.append(' ', badge);
+                link.setAttribute('aria-label', `Admin, ${open} ticket(s) abierto(s)`);
+            });
+        } catch {
+            /* sin aviso: el panel igual los muestra */
+        }
+    }
 
     // ---- Menú lateral (celular/tablet) ----
     const drawer = document.getElementById('navDrawer');

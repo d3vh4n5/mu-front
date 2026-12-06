@@ -1,0 +1,292 @@
+/*
+ * Conversación de tickets (Mi cuenta y panel admin). Global a propósito:
+ * el HTML se arma con innerHTML desde lib/client/ticket-chat.ts y no recibe
+ * los estilos con scope de los componentes Astro.
+ */
+
+.tchat {
+  display: grid;
+  gap: 0;
+  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.tchat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 12px;
+}
+.tchat-head strong { flex: 1 1 200px; font-size: 14px; color: var(--fg); }
+.tchat-head .tchat-meta { opacity: 0.7; font-size: 11px; }
+
+/* --------------------------------------------------------------- mensajes */
+.tchat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 420px;
+  min-height: 120px;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+
+.tchat-day {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 6px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.tchat-day::before,
+.tchat-day::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--fg) 25%, transparent);
+}
+.tchat-day:first-child { margin-top: 0; }
+
+.tchat-row { display: flex; }
+.tchat-row.new-group { margin-top: 8px; }
+.tchat-row.is-mine { justify-content: flex-end; }
+.tchat-row.is-other { justify-content: flex-start; }
+
+.tchat-bubble {
+  position: relative;
+  max-width: min(78%, 560px);
+  padding: 8px 12px 6px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  line-height: 1.45;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.is-mine .tchat-bubble {
+  background: color-mix(in srgb, var(--color-primary) 45%, rgba(0, 0, 0, 0.4));
+  border-color: color-mix(in srgb, var(--color-primary-soft) 45%, transparent);
+  border-bottom-right-radius: 4px;
+  color: #f1e7ff;
+}
+.is-other .tchat-bubble {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: color-mix(in srgb, var(--fg) 30%, transparent);
+  border-bottom-left-radius: 4px;
+  color: var(--fg);
+}
+/* Staff siempre con acento dorado, aunque sea "lo mío" en el panel */
+.from-staff .tchat-name { color: var(--color-danger); }
+.from-player .tchat-name { color: var(--color-primary-soft); }
+
+.tchat-name {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.tchat-text { margin: 0; white-space: pre-wrap; }
+.tchat-time {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  text-align: right;
+  opacity: 0.6;
+}
+
+/* --------------------------------------------------------------- adjuntos */
+.tchat-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.tchat-image {
+  display: block;
+  width: 140px;
+  height: 105px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--fg) 30%, transparent);
+  background: rgba(0, 0, 0, 0.4);
+}
+.tchat-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tchat-image:hover { border-color: var(--fg); }
+
+.tchat-docs { display: grid; gap: 4px; margin-top: 6px; }
+.tchat-doc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
+  color: inherit;
+  text-decoration: none;
+  font-size: 12px;
+}
+.tchat-doc:hover { border-color: var(--fg); }
+.tchat-doc-icon {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--color-brown);
+  color: var(--fg);
+  font-size: 9px;
+  font-weight: 700;
+}
+.tchat-doc-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tchat-doc-size { opacity: 0.6; font-size: 10px; }
+
+/* ------------------------------------------------------------- escritura */
+.tchat-notice {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+  font-size: 11px;
+  opacity: 0.8;
+  text-align: center;
+}
+
+.tchat-composer {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+  background: rgba(0, 0, 0, 0.25);
+}
+.tchat-composer textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  max-height: 200px;
+  resize: vertical;
+}
+.tchat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tchat-bar .tchat-spacer { flex: 1; }
+.tchat-bar .btn { cursor: pointer; }
+.tchat-status { margin: 0; font-size: 12px; }
+.tchat-status:empty { display: none; }
+.tchat-hint { font-size: 10px; opacity: 0.6; }
+
+.tchat-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px dashed color-mix(in srgb, var(--fg) 45%, transparent);
+  font-size: 12px;
+  cursor: pointer;
+}
+.tchat-attach:hover { border-color: var(--fg); }
+.tchat-attach:focus-within { outline: 2px solid var(--color-primary-soft); outline-offset: 2px; }
+
+.tchat-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.tchat-files:empty { display: none; }
+.tchat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 4px 3px 9px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid color-mix(in srgb, var(--fg) 30%, transparent);
+  font-size: 11px;
+}
+.tchat-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
+.tchat-chip-size { opacity: 0.6; }
+.tchat-chip-remove {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.tchat-chip-remove:hover { background: var(--color-error); color: #fff; }
+
+@media (max-width: 560px) {
+  .tchat-bubble { max-width: 90%; }
+  .tchat-log { max-height: 60vh; }
+  .tchat-image { width: 110px; height: 85px; }
+}
+
+/* ------------------------------------------------- lista de tickets (jugador) */
+.tlist { display: grid; gap: 10px; }
+.tlist-item {
+  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.tlist-item[open] { border-color: color-mix(in srgb, var(--fg) 45%, transparent); }
+.tlist-item > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.tlist-item > summary::-webkit-details-marker { display: none; }
+.tlist-item > summary::before {
+  content: '▸';
+  font-size: 11px;
+  opacity: 0.7;
+  transition: transform 0.15s;
+}
+.tlist-item[open] > summary::before { transform: rotate(90deg); }
+.tlist-item > summary strong { flex: 1 1 200px; color: var(--fg); }
+.tlist-meta { font-size: 11px; opacity: 0.7; }
+.tlist-item .tchat { border: 0; border-top: 1px solid color-mix(in srgb, var(--fg) 15%, transparent); border-radius: 0; }
+
+.tstatus {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  border: 1px solid currentColor;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tstatus.ok { color: var(--color-succes); }
+.tstatus.warn { color: var(--color-danger); }
+.tstatus.muted { color: color-mix(in srgb, var(--fg) 60%, transparent); }
+.tstatus.alert { color: var(--color-error); }
+
+/* Formulario de ticket nuevo */
+.tnew-files { display: grid; gap: 8px; }
+
+/* Etiquetas solo para lectores de pantalla dentro del chat */
+.tchat .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
