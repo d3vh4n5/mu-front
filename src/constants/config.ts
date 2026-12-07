@@ -19,7 +19,10 @@ export const config = {
     home: {
         // Portada: "presentacion" = banner a pantalla completa con la bienvenida encima;
         //          "compacto"     = banner con su proporción y la bienvenida dentro del contenedor
-        hero: "presentacion" as "presentacion" | "compacto"
+        hero: "presentacion" as "presentacion" | "compacto",
+        // Apertura al público: la portada muestra una cuenta regresiva hasta esta
+        // fecha (hora argentina) y deja de mostrarla un día después
+        launchAt: "2026-12-07T21:00:00-03:00"
     },
     pages: {
         // Páginas internas: "franja" = encabezado bajo con el título de la página adentro;

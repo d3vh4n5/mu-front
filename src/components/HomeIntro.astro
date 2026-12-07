@@ -7,6 +7,7 @@
  */
 import { Image } from 'astro:assets';
 import PageHeading from './PageHeading.astro';
+import LaunchCountdown from './LaunchCountdown.astro';
 import logoImg from '../assets/img/logo-campana.png';
 import { config } from '../constants/config';
 
@@ -28,6 +29,7 @@ const lead = 'Experiencia equilibrada para jugar con amigos, competir en eventos
     </div>
     <div class="intro-bottom">
       <p class="intro-lead">{lead}</p>
+      <LaunchCountdown />
       <div class="cta">
         <a href="/downloads" class="btn btn-success">Descargar cliente</a>
         <a href="/register" class="btn">Crear cuenta</a>
@@ -38,6 +40,7 @@ const lead = 'Experiencia equilibrada para jugar con amigos, competir en eventos
   <div class="home-intro">
     <Image src={logoImg} alt={`Logo de ${config.project.alias}`} class="home-logo" width={150} height={150} loading="eager" />
     <PageHeading large eyebrow={eyebrow} title={title} lead={lead}>
+      <LaunchCountdown />
       <div class="cta">
         <a href="/downloads" class="btn btn-success">Descargar cliente</a>
         <a href="/register" class="btn">Crear cuenta</a>
