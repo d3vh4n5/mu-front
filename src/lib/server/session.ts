@@ -76,6 +76,22 @@ export function payloadIsAdmin(payload: SessionPayload | null): boolean {
   return !!payload && Array.isArray(payload.roles) && payload.roles.includes('admin');
 }
 
+/**
+ * Nivel VIP vigente de la cuenta según la API (0 si venció). El del token es el del login y
+ * no se entera de vencimientos ni compras posteriores. Si la API falla, lanza.
+ */
+export async function fetchEffectiveAccountLevel(cookies: AstroCookies): Promise<number> {
+  const token = getSessionToken(cookies);
+  if (!token) return 0;
+  const response = await fetch(`${apiUrl}/api/v2/account`, {
+    cache: 'no-store',
+    headers: { 'x-api-key': apiKey, Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error(`/account respondió ${response.status}`);
+  const body = (await response.json()) as { account?: { accountLevel?: number } };
+  return body.account?.accountLevel ?? 0;
+}
+
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,

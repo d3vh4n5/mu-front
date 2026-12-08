@@ -28,8 +28,8 @@ const pages = [
     { path: "/vip", name: "VIP" },
     { path: "/terms", name: "Términos" },
     { path: "/admin", name: "Admin", admin: true },
-    // Cliente 3D en el navegador: beta solo para admins (ver src/pages/play/index.ts)
-    { path: "/play", name: "Jugar (beta)", admin: true, newTab: true },
+    // Cliente 3D en el navegador: beta para admins y VIP nivel 3 (ver src/pages/play/index.ts)
+    { path: "/play", name: "Jugar (beta)", play: true, newTab: true },
 ]
 
 // Página actual: exacta para el inicio, por prefijo para el resto (p. ej. /news/12, /help/skills)
@@ -47,7 +47,7 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
 
             <ul class="nav-links">
                 {pages.map((page) => (
-                    <li class:list={[{ 'js-admin': page.admin }]} hidden={page.admin}>
+                    <li class:list={[{ 'js-admin': page.admin, 'js-play': page.play }]} hidden={page.admin || page.play}>
                         <a href={page.path} aria-current={isCurrent(page.path) ? 'page' : undefined} target={page.newTab ? '_blank' : undefined}>{page.name}</a>
                     </li>
                 ))}
@@ -87,7 +87,7 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
 
         <ul class="drawer-links">
             {pages.map((page) => (
-                <li class:list={[{ 'js-admin': page.admin }]} hidden={page.admin}>
+                <li class:list={[{ 'js-admin': page.admin, 'js-play': page.play }]} hidden={page.admin || page.play}>
                     <a href={page.path} aria-current={isCurrent(page.path) ? 'page' : undefined} target={page.newTab ? '_blank' : undefined}>{page.name}</a>
                 </li>
             ))}
@@ -633,7 +633,7 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
 </style>
 
 <script>
-    import { getSession, isAdmin, logout } from '../lib/client/session';
+    import { canPlay, getSession, isAdmin, logout } from '../lib/client/session';
 
     const loginLinks = document.querySelectorAll<HTMLAnchorElement>('.js-login');
 
@@ -649,6 +649,9 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
             link.textContent = 'Mi cuenta';
         });
         document.querySelectorAll('.js-logout').forEach((el) => el.removeAttribute('hidden'));
+        if (canPlay(session)) {
+            document.querySelectorAll('.js-play').forEach((el) => el.removeAttribute('hidden'));
+        }
         if (isAdmin(session)) {
             document.querySelectorAll('.js-admin').forEach((el) => el.removeAttribute('hidden'));
             showOpenTickets();
