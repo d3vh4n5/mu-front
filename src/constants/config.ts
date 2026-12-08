@@ -34,6 +34,9 @@ export const config = {
         instagram: {
             user: "mu.campana",
             url: "https://www.instagram.com/mu.campana/"
+        },
+        discord: {
+            url: "https://discord.gg/RjfDb2wRcv"
         }
     },
     contact: {
