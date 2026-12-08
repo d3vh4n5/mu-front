@@ -9,6 +9,7 @@ export const runtime = 'nodejs';
 const ALLOWED: Record<string, RegExp[]> = {
   GET: [
     /^search$/, /^online$/, /^audit$/, /^updates$/, /^vips$/, /^accounts\/[^/]{1,10}$/, /^characters\/[^/]{1,10}$/,
+    /^characters\/[^/]{1,10}\/items$/,
     /^news$/, /^news\/\d{1,9}$/, /^benefits$/, /^payments$/, /^payments\/[0-9a-fA-F-]{36}$/, /^stats$/, /^stats\/online$/, /^stats\/web$/,
     /^tickets$/, /^tickets\/summary$/, /^tickets\/\d{1,9}$/, /^tickets\/\d{1,9}\/attachments\/\d{1,9}$/,
     /^play-access$/,

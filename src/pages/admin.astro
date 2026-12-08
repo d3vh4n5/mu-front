@@ -647,6 +647,14 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       </form>
     </dialog>
 
+    <dialog id="itemsDialog" class="items-dialog" aria-label="Ítems del personaje">
+      <div id="itemsRoot" class="items-root"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="itemsReload">Recargar</button>
+        <button type="button" class="btn" id="itemsClose">Cerrar</button>
+      </div>
+    </dialog>
+
     <dialog id="charDialog" class="char-dialog" aria-labelledby="charDialogTitle">
       <form id="charForm" novalidate>
         <h2 id="charDialogTitle">Editar personaje</h2>
@@ -1154,6 +1162,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     type PaymentStatus,
   } from '../lib/client/payments';
   import { renderBars, renderDailyBars, renderOnlineChart, type TimePoint } from '../lib/client/admin-charts';
+  import { mountItemsView, type CharacterItems } from '../lib/client/admin-items';
   import {
     ACCEPT,
     hasFiles,
@@ -1722,6 +1731,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
                     <td>${esc(c.map.name)} (${c.map.x}, ${c.map.y})</td>
                     <td>${badge(c.status)}</td>
                     <td><div class="row-actions">
+                      <button type="button" class="btn adm-small" data-act="character-items">Ítems</button>
                       <button type="button" class="btn adm-small" data-act="character-edit">Editar</button>
                       ${c.status === 'banned'
                         ? '<button type="button" class="btn adm-small" data-act="character-unban">Desbanear</button>'
@@ -1802,6 +1812,9 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     const enc = encodeURIComponent;
 
     switch (button.dataset.act) {
+      case 'character-items':
+        openCharacterItems(character!);
+        break;
       case 'character-edit':
         openCharacterEditor(character!);
         break;
@@ -3563,6 +3576,28 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       save.disabled = false;
     }
   });
+
+  // ------------------------------------------------- ítems del personaje
+  const itemsDialog = $('itemsDialog') as HTMLDialogElement | null;
+  let itemsName = '';
+
+  async function openCharacterItems(name: string) {
+    if (!itemsDialog) return;
+    itemsName = name;
+    const root = $('itemsRoot')!;
+    root.innerHTML = `<p class="muted">Cargando ítems de ${esc(name)}…</p>`;
+    if (!itemsDialog.open) itemsDialog.showModal();
+    try {
+      const data = await api<CharacterItems>(`characters/${encodeURIComponent(name)}/items`);
+      mountItemsView(root, data, `/play/?inspect=${encodeURIComponent(name)}`);
+    } catch (error) {
+      root.innerHTML = `<p class="error">${esc(error instanceof Error ? error.message : 'No se pudieron cargar los ítems')}</p>`;
+    }
+  }
+
+  $('itemsClose')?.addEventListener('click', () => itemsDialog?.close());
+  $('itemsReload')?.addEventListener('click', () => { if (itemsName) openCharacterItems(itemsName); });
+  itemsDialog?.addEventListener('close', () => { $('itemsRoot')!.innerHTML = ''; });
 
   // ------------------------------------------------------------------ init
   getSession().then((session) => {

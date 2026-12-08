@@ -1,0 +1,101 @@
+/* Vista de ítems del panel admin (admin-items.ts). Colores de calidad como en el juego. */
+/* #itemsDialog: el estilo general `dialog` del admin tiene ámbito de Astro (más específico) y lo dejaría en 440px. */
+dialog#itemsDialog { width: min(1180px, calc(100% - 24px)); max-width: none; max-height: calc(100vh - 24px); padding: 18px 20px; overflow: auto; }
+dialog#itemsDialog .dialog-actions { position: sticky; bottom: -18px; padding: 10px 0 4px; background: #0e0a16; }
+.items-root { container-type: inline-size; }
+.items-root .muted { opacity: 0.7; font-weight: 400; }
+.items-root h2 { margin: 0 0 4px; font-size: 18px; }
+.items-root h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; }
+.items-root code { font-size: 12px; }
+
+.it-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.it-head p { margin: 0; font-size: 12px; }
+.it-sum { display: flex; gap: 6px; flex-wrap: wrap; }
+.it-sum .chip { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid currentColor; }
+.chip-danger { color: #ff6b6b; }
+.chip-warn { color: #f2b84b; }
+.chip-ok { color: #6fd38a; }
+.items-root .notice.warn { margin: 10px 0 0; padding: 8px 10px; border-radius: 4px; font-size: 12px; background: rgba(242, 184, 75, 0.12); border: 1px solid rgba(242, 184, 75, 0.5); }
+
+.it-alerts { margin: 12px 0 0; padding: 8px 12px; border: 1px solid rgba(255, 107, 107, 0.45); border-radius: 4px; background: rgba(255, 107, 107, 0.06); font-size: 12px; }
+.it-alerts summary { cursor: pointer; font-weight: 700; color: #ff8f8f; }
+.it-alerts ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; max-height: 180px; overflow: auto; }
+.it-alerts .link-button { font-size: 12px; font-weight: 700; }
+
+.it-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 10px; border-bottom: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); }
+.it-tab { padding: 7px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--fg); font: inherit; font-size: 12px; cursor: pointer; opacity: 0.75; }
+.it-tab[aria-selected="true"] { opacity: 1; border-bottom-color: var(--color-gold-soft, #d9b15a); }
+
+.it-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.it-detail { position: sticky; top: 0; padding: 12px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); background: #15101f; font-size: 12px; min-height: 120px; z-index: 3; }
+.it-detail h3 { margin: 0 0 4px; font-size: 15px; }
+.it-detail p { margin: 0 0 8px; }
+.it-hint { margin: 0; }
+.it-opts, .it-issues { margin: 0 0 8px; padding-left: 16px; display: grid; gap: 3px; }
+.it-issues { padding: 8px 8px 8px 24px; border-radius: 4px; background: rgba(0, 0, 0, 0.3); }
+.iss-danger { color: #ff8f8f; }
+.iss-warn { color: #f2c46b; }
+.iss-info { color: #9fb8ff; }
+.it-meta { margin: 8px 0 0; display: grid; gap: 4px; }
+.it-meta div { display: flex; gap: 8px; align-items: baseline; }
+.it-meta dt { min-width: 48px; opacity: 0.7; }
+.it-meta dd { margin: 0; word-break: break-all; }
+
+.it-char { display: flex; flex-wrap: wrap; gap: 18px; }
+
+.it-grid {
+  position: relative; box-sizing: content-box; border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
+  background-color: rgba(0, 0, 0, 0.35);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--fg) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--fg) 9%, transparent) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+}
+.it-grid .it { position: absolute; margin: 1px; }
+
+.it {
+  box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1px;
+  padding: 2px; overflow: hidden; border-radius: 3px; cursor: pointer; font: inherit; font-size: 9.5px; line-height: 1.1; text-align: center;
+  border: 1px solid rgba(120, 130, 170, 0.45); background: linear-gradient(180deg, rgba(40, 46, 80, 0.85), rgba(18, 20, 36, 0.9));
+  color: #e9e9f2;
+}
+.it:hover { filter: brightness(1.25); }
+.it.sel { outline: 2px solid var(--color-gold-soft, #d9b15a); outline-offset: 0; z-index: 2; }
+.it-name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.it-lvl { font-weight: 700; }
+.it { position: relative; }
+.it-flag {
+  position: absolute; top: 1px; right: 1px; width: 13px; height: 13px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 10px; font-weight: 900; background: #ff5c5c; color: #1a0000;
+}
+.it-warn .it-flag { background: #f2b84b; }
+.it-danger { border-color: #ff5c5c; box-shadow: inset 0 0 0 1px rgba(255, 92, 92, 0.5); }
+.it-warn { border-color: #f2b84b; }
+
+.q-normal { color: #e9e9f2; }
+.q-high { color: #f1d56b; }
+.q-exc { color: #74e07a; }
+.q-anc { color: #57d6d0; }
+.it.q-exc { background: linear-gradient(180deg, rgba(30, 70, 40, 0.85), rgba(14, 28, 18, 0.9)); }
+.it.q-anc { background: linear-gradient(180deg, rgba(20, 64, 70, 0.85), rgba(10, 26, 30, 0.9)); }
+
+.it-equip {
+  display: grid; gap: 4px; grid-template-columns: repeat(3, 74px); grid-auto-rows: 74px;
+  grid-template-areas: "pet helm wings" "right armor left" "gloves pants boots" "ring1 pend ring2";
+}
+.eq-slot { min-height: 0; }
+.eq-empty {
+  display: grid; place-items: center; border-radius: 3px; font-size: 10px; opacity: 0.45;
+  border: 1px dashed color-mix(in srgb, var(--fg) 35%, transparent);
+}
+
+/* En la pestaña 3D el panel de detalle se oculta: la vista ocupa todo el ancho. */
+.it-body:has(> .it-detail[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.it-3d { width: 100%; height: min(70vh, 640px); border-radius: 4px; overflow: hidden; background: #000; }
+.it-3d iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+/* Se adapta al ancho de la ventana del ítem, no al de la pantalla. */
+@container (max-width: 700px) {
+  .it-body { grid-template-columns: 1fr; }
+  .it-detail { position: static; }
+}
