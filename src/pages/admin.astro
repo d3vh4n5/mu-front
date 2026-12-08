@@ -19,6 +19,7 @@ const ICONS: Record<string, string> = {
   benefits: '<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-4-6-1.5S9 9 12 9c3 0 6-.5 6-1.5S14 5 12 9"/>',
   news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
   updates: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  play: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
 };
 
 /** Secciones del panel, agrupadas. title y desc van en la barra superior. */
@@ -38,6 +39,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     { id: 'vip', label: 'VIP', title: 'Cuentas VIP', desc: 'VIP vigentes, vencimientos y altas manuales.' },
     { id: 'payments', label: 'Pagos', title: 'Pagos', desc: 'Cobros de Mercado Pago y entregas de beneficios.' },
     { id: 'benefits', label: 'Beneficios', title: 'Beneficios y promociones', desc: 'Bienvenida para cuentas nuevas y promociones con fecha.' },
+    { id: 'play', label: 'Cliente 3D', title: 'Cliente 3D web', desc: 'Quién puede jugar desde el navegador (mucampana.com/play).' },
   ] },
   { group: 'Sitio', items: [
     { id: 'news', label: 'Noticias', title: 'Noticias', desc: 'Publicaciones de la portada y la sección de noticias.' },
@@ -426,6 +428,34 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           <button type="button" class="btn btn-ghost adm-small" id="payNext" disabled>Siguiente</button>
         </div>
         <div id="payDetail"></div>
+      </section>
+
+      <section data-panel="play" class="panel" hidden>
+        <div class="panel-title">
+          <h2>Cliente 3D web</h2>
+          <button type="button" class="link-button" id="refreshPlay">Actualizar</button>
+        </div>
+
+        <div class="detail">
+          <h3 class="stats-title">Quién puede entrar a /play</h3>
+          <div class="seg play-mode" role="radiogroup" aria-label="Acceso al cliente 3D">
+            <label><input type="radio" name="playMode" value="admins"><span>Solo admins</span></label>
+            <label><input type="radio" name="playMode" value="list"><span>Admins + cuentas habilitadas</span></label>
+            <label><input type="radio" name="playMode" value="all"><span>Todos (con o sin sesión)</span></label>
+          </div>
+          <p class="muted stats-note" id="playModeNote"></p>
+        </div>
+
+        <div class="detail">
+          <h3 class="stats-title">Cuentas habilitadas</h3>
+          <p class="muted stats-note">Entran cuando el modo es "Admins + cuentas habilitadas". Los admins entran siempre.</p>
+          <form id="playAddForm" class="play-add" novalidate>
+            <label class="sr-only" for="playUser">Cuenta</label>
+            <input id="playUser" type="text" maxlength="10" required autocomplete="off" spellcheck="false" placeholder="usuario">
+            <button type="submit" class="btn adm-small">Habilitar</button>
+          </form>
+          <div id="playList"></div>
+        </div>
       </section>
 
       <section data-panel="online" class="panel" hidden>
@@ -1030,6 +1060,14 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     background: #0e0a16; border: 1px solid color-mix(in srgb, var(--fg) 35%, transparent); font-size: 12px; line-height: 1.45; white-space: nowrap;
   }
   .ch-table { margin-top: 8px; font-size: 12px; }
+  .ch-legend { display: flex; gap: 14px; margin: 0 0 6px; font-size: 12px; }
+  .ch-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+
+  /* Cliente 3D */
+  .st-web { color: #3cc4a8; }
+  .play-mode { flex-wrap: wrap; height: auto; }
+  .play-add { display: flex; gap: 8px; margin: 8px 0 12px; }
+  .play-add input { max-width: 220px; }
   .ch-table summary { cursor: pointer; opacity: 0.75; }
   .ch-table .table-scroll { max-height: 260px; overflow-y: auto; margin-top: 6px; }
 
@@ -1191,7 +1229,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     characterName: string | null; vipDays: number | null; vipExpiresBefore: string | null; vipExpiresAfter: string | null;
     bonusPoints: number | null; createdAt: string;
   };
-  type OnlineEntry = { username: string; character: string | null; server: string | null; ip: string | null; since: string | null };
+  type OnlineEntry = { username: string; character: string | null; server: string | null; ip: string | null; since: string | null; client?: 'web' | 'normal' };
   type PublishedFile =
     | { path: string; exists: false }
     | { path: string; exists: true; version: string | null; size: number; sha256: string; modifiedAt: string };
@@ -1236,9 +1274,12 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     'ticket.reply_close': 'Ticket respondido y cerrado',
     'ticket.close': 'Ticket cerrado',
     'ticket.reopen': 'Ticket reabierto',
+    'play.mode': 'Acceso al cliente 3D cambiado',
+    'play.enable': 'Cliente 3D habilitado',
+    'play.disable': 'Cliente 3D quitado',
   };
   const TARGET_LABEL: Record<string, string> = {
-    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago', ticket: 'ticket',
+    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago', ticket: 'ticket', play: 'cliente 3D',
   };
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -1297,6 +1338,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     updates: () => loadUpdates(),
     news: () => loadNews(),
     benefits: () => loadBenefits(),
+    play: () => loadPlayAccess(),
   };
 
   // Menú lateral en pantallas chicas
@@ -2276,18 +2318,20 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     list.innerHTML = '<p class="result-empty">Cargando...</p>';
     try {
       const data = await api<OnlineEntry[]>('online');
+      const web = data.filter((o) => o.client === 'web').length;
       list.innerHTML = data.length ? `
-        <p class="muted">${data.length} cuenta(s) conectada(s). Clic en una fila para ver la cuenta.</p>
+        <p class="muted">${data.length} cuenta(s) conectada(s): ${data.length - web} con el cliente normal y ${web} con el cliente web. Clic en una fila para ver la cuenta.</p>
         <div class="table-scroll">
           <table class="adm-table">
-            <thead><tr><th>Cuenta</th><th>Personaje</th><th>Servidor</th><th>IP</th><th>Desde</th></tr></thead>
+            <thead><tr><th>Cuenta</th><th>Personaje</th><th>Cliente</th><th>Servidor</th><th>IP</th><th>Desde</th></tr></thead>
             <tbody>
               ${data.map((o) => `
                 <tr class="clickable" data-open-account="${esc(o.username)}">
                   <td><strong>${esc(o.username)}</strong></td>
                   <td>${esc(o.character ?? '-')}</td>
+                  <td>${o.client === 'web' ? '<span class="badge-status st-web">Web</span>' : 'Normal'}</td>
                   <td>${esc(o.server ?? '-')}</td>
-                  <td>${esc(o.ip ?? '-')}</td>
+                  <td>${o.client === 'web' ? '<span class="muted">puente web</span>' : esc(o.ip ?? '-')}</td>
                   <td>${esc(fmtDate(o.since))}</td>
                 </tr>`).join('')}
             </tbody>
@@ -2312,6 +2356,98 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   }
 
   $('refreshOnline')?.addEventListener('click', loadOnline);
+
+  // ------------------------------------------------------------- cliente 3D
+  type PlayMode = 'admins' | 'list' | 'all';
+  type PlayAccessList = {
+    mode: PlayMode; updatedAt: string | null; updatedBy: string | null;
+    accounts: { username: string; addedAt: string; addedBy: string }[];
+  };
+  const PLAY_MODE_NOTE: Record<PlayMode, string> = {
+    admins: 'Solo las cuentas de administrador ven el link y pueden abrir el cliente.',
+    list: 'Los administradores y las cuentas de la lista de abajo.',
+    all: 'Cualquiera, aunque no haya iniciado sesión en la web (el login del juego sigue siendo el de siempre).',
+  };
+
+  function renderPlayAccess(data: PlayAccessList) {
+    document.querySelectorAll<HTMLInputElement>('input[name="playMode"]').forEach((input) => {
+      input.checked = input.value === data.mode;
+    });
+    const note = $('playModeNote');
+    if (note) {
+      note.textContent = PLAY_MODE_NOTE[data.mode] +
+        (data.updatedAt ? ` Último cambio: ${fmtDate(data.updatedAt)}${data.updatedBy ? ` por ${data.updatedBy}` : ''}.` : '');
+    }
+    const list = $('playList');
+    if (!list) return;
+    list.innerHTML = data.accounts.length ? `
+      <div class="table-scroll"><table class="adm-table">
+        <thead><tr><th>Cuenta</th><th>Habilitada</th><th>Por</th><th></th></tr></thead>
+        <tbody>${data.accounts.map((a) => `
+          <tr>
+            <td><button type="button" class="link-button" data-open-account="${esc(a.username)}"><strong>${esc(a.username)}</strong></button></td>
+            <td>${esc(fmtDate(a.addedAt))}</td>
+            <td>${esc(a.addedBy)}</td>
+            <td><button type="button" class="btn btn-danger adm-small" data-play-remove="${esc(a.username)}">Quitar</button></td>
+          </tr>`).join('')}</tbody>
+      </table></div>` : '<p class="result-empty">No hay cuentas habilitadas.</p>';
+  }
+
+  async function loadPlayAccess() {
+    const list = $('playList');
+    if (list) list.innerHTML = '<p class="result-empty">Cargando...</p>';
+    try {
+      renderPlayAccess(await api<PlayAccessList>('play-access'));
+    } catch (error) {
+      if (list) list.innerHTML = '';
+      setFlash(error instanceof Error ? error.message : 'Error', 'error');
+    }
+  }
+
+  $('refreshPlay')?.addEventListener('click', loadPlayAccess);
+
+  document.querySelectorAll<HTMLInputElement>('input[name="playMode"]').forEach((input) =>
+    input.addEventListener('change', async () => {
+      if (!input.checked) return;
+      if (input.value === 'all' && !confirm('¿Abrir el cliente 3D a todos, incluso sin sesión en la web?')) {
+        loadPlayAccess();
+        return;
+      }
+      try {
+        renderPlayAccess(await api<PlayAccessList>('play-access/mode', { method: 'PUT', body: { mode: input.value } }));
+        setFlash('Acceso al cliente 3D actualizado.', 'success');
+      } catch (error) {
+        setFlash(error instanceof Error ? error.message : 'Error', 'error');
+        loadPlayAccess();
+      }
+    }));
+
+  $('playAddForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = $('playUser') as HTMLInputElement | null;
+    const username = input?.value.trim() ?? '';
+    if (!username) return;
+    try {
+      renderPlayAccess(await api<PlayAccessList>('play-access/accounts', { method: 'POST', body: { username } }));
+      if (input) input.value = '';
+      setFlash(`${username} puede usar el cliente 3D.`, 'success');
+    } catch (error) {
+      setFlash(error instanceof Error ? error.message : 'Error', 'error');
+    }
+  });
+
+  $('playList')?.addEventListener('click', async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-play-remove]');
+    if (!button) return;
+    const username = button.dataset.playRemove ?? '';
+    if (!confirm(`¿Quitarle el acceso al cliente 3D a ${username}?`)) return;
+    try {
+      renderPlayAccess(await api<PlayAccessList>(`play-access/accounts/${encodeURIComponent(username)}`, { method: 'DELETE' }));
+      setFlash(`${username} ya no tiene acceso al cliente 3D.`, 'success');
+    } catch (error) {
+      setFlash(error instanceof Error ? error.message : 'Error', 'error');
+    }
+  });
   $('refreshAudit')?.addEventListener('click', loadAudit);
 
   // --------------------------------------------------------------- updates
@@ -2852,7 +2988,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     checkedAt: string;
     accounts: { total: number; verified: number; unverified: number; banned: number; vipActive: number; new24h: number; new7d: number; new30d: number };
     characters: { total: number; banned: number; maxLevel: number; totalResets: number; topResets: number; byClass: { name: string; count: number }[] };
-    online: { now: number; peak24h: number | null; trackingSince: string | null };
+    online: { now: number; web?: number; peak24h: number | null; trackingSince: string | null };
     guilds: number;
     registrations: { day: string; count: number }[];
   };
@@ -2870,7 +3006,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       tiles.innerHTML = `<dl class="stat-tiles">
         ${statTile('Cuentas registradas', s.accounts.total, `${fmtNum(s.accounts.verified)} con correo verificado`)}
         ${statTile('Personajes', s.characters.total, `${fmtNum(s.characters.maxLevel)} en nivel 400`)}
-        ${statTile('Conectados ahora', s.online.now, s.online.peak24h !== null ? `Pico 24 h: ${fmtNum(s.online.peak24h)}` : '')}
+        ${statTile('Conectados ahora', s.online.now, [`Cliente web: ${fmtNum(s.online.web ?? 0)}`, s.online.peak24h !== null ? `Pico 24 h: ${fmtNum(s.online.peak24h)}` : ''].filter(Boolean).join(' · '))}
         ${statTile('Cuentas nuevas (7 días)', s.accounts.new7d, `Hoy: ${fmtNum(s.accounts.new24h)} · 30 días: ${fmtNum(s.accounts.new30d)}`)}
         ${statTile('VIP vigentes', s.accounts.vipActive)}
         ${statTile('Guilds', s.guilds)}

@@ -643,15 +643,15 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
     }
 
     getSession().then((session) => {
+        if (canPlay(session)) {
+            document.querySelectorAll('.js-play').forEach((el) => el.removeAttribute('hidden'));
+        }
         if (!session.authenticated) return;
         loginLinks.forEach((link) => {
             link.href = '/account';
             link.textContent = 'Mi cuenta';
         });
         document.querySelectorAll('.js-logout').forEach((el) => el.removeAttribute('hidden'));
-        if (canPlay(session)) {
-            document.querySelectorAll('.js-play').forEach((el) => el.removeAttribute('hidden'));
-        }
         if (isAdmin(session)) {
             document.querySelectorAll('.js-admin').forEach((el) => el.removeAttribute('hidden'));
             showOpenTickets();

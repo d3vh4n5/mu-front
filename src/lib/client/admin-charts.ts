@@ -1,13 +1,14 @@
 /**
  * Gráficos SVG livianos del panel /admin (sin dependencias).
  *
- * Una sola serie por gráfico, color validado contra la superficie oscura
- * (#9a6cf0 sobre #0e0a16). Los textos usan los colores de texto del sitio,
+ * Una serie por gráfico (color validado contra la superficie oscura, #9a6cf0
+ * sobre #0e0a16); el de conectados suma la del cliente web (#3cc4a8). Los textos usan los colores de texto del sitio,
  * nunca el de la serie. Cada gráfico tiene tooltip al pasar el mouse y una
  * tabla con los mismos datos (accesibilidad).
  */
 
 const SERIES = '#9a6cf0';
+const SERIES_WEB = '#3cc4a8';
 const W = 720;
 const PAD = { top: 16, right: 16, bottom: 26, left: 40 };
 
@@ -32,12 +33,13 @@ function yAxis(top: number, step: number, h: number, y: (v: number) => number) {
   return out + `<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${h - PAD.bottom}" y2="${h - PAD.bottom}" class="ch-axis"/>`;
 }
 
-export type TimePoint = { t: string; avg: number; max: number };
+export type TimePoint = { t: string; avg: number; max: number; webAvg?: number; webMax?: number };
 
 /**
  * Línea + área de cuentas conectadas (máximo de cada tramo). Las fechas son
  * hora del servidor (se formatean en UTC, ver server-clock.ts de la API).
  * Un hueco de más de 1,5 tramos corta la línea (la API no tomó muestras).
+ * La segunda línea es la parte conectada con el cliente web (webMax).
  */
 export function renderOnlineChart(
   container: HTMLElement,
@@ -57,14 +59,15 @@ export function renderOnlineChart(
   const y = (v: number) => PAD.top + (1 - v / top) * (H - PAD.top - PAD.bottom);
 
   // Segmentos continuos
-  const segments: { t: number; v: number }[][] = [];
+  const segments: { t: number; v: number; w: number }[][] = [];
   let prev = -Infinity;
   for (const p of points) {
     const t = new Date(p.t).getTime() + bucket / 2;
     if (t - prev > bucket * 1.5) segments.push([]);
-    segments[segments.length - 1].push({ t, v: p.max });
+    segments[segments.length - 1].push({ t, v: p.max, w: p.webMax ?? 0 });
     prev = t;
   }
+  const hasWeb = points.some((p) => (p.webMax ?? 0) > 0);
   const base = y(0);
   const paths = segments
     .map((seg) => {
@@ -73,9 +76,15 @@ export function renderOnlineChart(
         ? `<path d="${line}L${x(seg[seg.length - 1].t).toFixed(1)},${base}L${x(seg[0].t).toFixed(1)},${base}Z" fill="${SERIES}" fill-opacity="0.1"/>`
         : '';
       const dot = seg.length === 1 ? `<circle cx="${x(seg[0].t)}" cy="${y(seg[0].v)}" r="4" fill="${SERIES}" stroke="#0e0a16" stroke-width="2"/>` : '';
-      return `${area}<path d="${line}" fill="none" stroke="${SERIES}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dot}`;
+      const web = hasWeb && seg.length > 1
+        ? `<path d="${seg.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.w).toFixed(1)}`).join('')}" fill="none" stroke="${SERIES_WEB}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+        : '';
+      return `${area}<path d="${line}" fill="none" stroke="${SERIES}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dot}${web}`;
     })
     .join('');
+  const legend = hasWeb
+    ? `<p class="ch-legend"><span><i style="background:${SERIES}"></i>Total</span><span><i style="background:${SERIES_WEB}"></i>Cliente web</span></p>`
+    : '';
 
   // Eje X: ~6 marcas
   const span = to - from;
@@ -93,7 +102,7 @@ export function renderOnlineChart(
   const last = segments[segments.length - 1].at(-1)!;
   const endLabel = `<text x="${Math.min(x(last.t) + 6, W - PAD.right)}" y="${y(last.v) - 8}" text-anchor="end" class="ch-label">${last.v}</text>`;
 
-  container.innerHTML = `
+  container.innerHTML = `${legend}
     <div class="ch-wrap">
       <svg viewBox="0 0 ${W} ${H}" class="ch-svg" role="img" aria-label="Cuentas conectadas en el tiempo">
         ${yAxis(top, step, H, y)}${paths}${endLabel}${xTicks}
@@ -105,8 +114,8 @@ export function renderOnlineChart(
     </div>
     <details class="ch-table"><summary>Ver como tabla</summary>
       <div class="table-scroll"><table class="adm-table">
-        <thead><tr><th>Desde (hora del servidor)</th><th>Máximo</th><th>Promedio</th></tr></thead>
-        <tbody>${points.slice().reverse().map((p) => `<tr><td>${esc(fmtFull(p.t))}</td><td>${p.max}</td><td>${p.avg}</td></tr>`).join('')}</tbody>
+        <thead><tr><th>Desde (hora del servidor)</th><th>Máximo</th><th>Promedio</th><th>Máximo web</th></tr></thead>
+        <tbody>${points.slice().reverse().map((p) => `<tr><td>${esc(fmtFull(p.t))}</td><td>${p.max}</td><td>${p.avg}</td><td>${p.webMax ?? 0}</td></tr>`).join('')}</tbody>
       </table></div>
     </details>`;
 
@@ -129,7 +138,7 @@ export function renderOnlineChart(
     const px = x(centers[i]);
     cross.setAttribute('x1', String(px)); cross.setAttribute('x2', String(px)); cross.setAttribute('visibility', 'visible');
     dot.setAttribute('cx', String(px)); dot.setAttribute('cy', String(y(p.max))); dot.setAttribute('visibility', 'visible');
-    tip.innerHTML = `<strong>${esc(fmtFull(p.t))}</strong><br>Máximo: ${p.max}${opts.bucketMinutes > 5 ? `<br>Promedio: ${p.avg}` : ''}`;
+    tip.innerHTML = `<strong>${esc(fmtFull(p.t))}</strong><br>Máximo: ${p.max}${opts.bucketMinutes > 5 ? `<br>Promedio: ${p.avg}` : ''}${hasWeb ? `<br>Web (máx.): ${p.webMax ?? 0}` : ''}`;
     tip.hidden = false;
     const left = (px / W) * box.width;
     tip.style.left = `${Math.min(Math.max(left, 70), box.width - 70)}px`;

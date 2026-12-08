@@ -11,8 +11,8 @@ export type SessionUser = {
 };
 
 export type Session =
-  | { authenticated: true; user: SessionUser; expiresAt: number | null }
-  | { authenticated: false };
+  | { authenticated: true; user: SessionUser; expiresAt: number | null; canPlay?: boolean }
+  | { authenticated: false; canPlay?: boolean };
 
 let cached: Promise<Session> | null = null;
 
@@ -35,12 +35,9 @@ export function isAdmin(session: Session): boolean {
   return session.authenticated && session.user.roles.includes('admin');
 }
 
-/** Nivel VIP que habilita el cliente 3D en el navegador (además de los admins). */
-export const PLAY_VIP_LEVEL = 3;
-
-/** Muestra el link al cliente 3D. Orientativo: /play vuelve a validar con el VIP vigente. */
+/** Muestra el link al cliente 3D (lo decide la API según la config de /admin). Orientativo: /play vuelve a validar. */
 export function canPlay(session: Session): boolean {
-  return isAdmin(session) || (session.authenticated && session.user.accountLevel >= PLAY_VIP_LEVEL);
+  return session.canPlay === true || isAdmin(session);
 }
 
 export async function logout(redirectTo = '/') {
