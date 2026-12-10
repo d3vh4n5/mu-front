@@ -1,70 +1,10 @@
 ---
 import Main from '../../components/Main.astro';
 import Layout from '../../layouts/Layout.astro';
-import { config } from '../../constants/config';
 import MuTable from '../../components/MuTable.astro';
+import { skills } from '../../data/skills.data';
 
 const columns = ["ID", "Skill"]
-const skills = [
-  [1, "Poison" ],
-  [2, "Meteorite" ],
-  [3, "Lightning" ],
-  [4, "Fire Ball" ],
-  [5, "Flame" ],
-  [6, "Teleport" ],
-  [7, "Ice" ],
-  [8, "Twister" ],
-  [9, "Evil Spirit" ],
-  [10, "Hell Fire" ],
-  [11, "Power Wave" ],
-  [12, "Aqua Beam" ],
-  [13, "Blast" ],
-  [14, "Inferno" ],
-  [15, "Teleport Party" ],
-  [16, "Mana Shield" ],
-  [17, "Energy Ball" ],
-  [18, "Defense" ],
-  [19, "Falling Slash" ],
-  [20, "Lunge" ],
-  [21, "Uppercut" ],
-  [22, "Cyclone" ],
-  [23, "Slash" ],
-  [24, "Triple Shot" ],
-  [26, "Heal" ],
-  [27, "Greater Defense" ],
-  [28, "Greater Damage" ],
-  [30, "Summon Goblin" ],
-  [31, "Summon Stone Golem" ],
-  [32, "Summon Assassin" ],
-  [33, "Summon Elite Yeti" ],
-  [34, "Summon Dark Knight" ],
-  [35, "Summon Bali" ],
-  [36, "Summon Soldier" ],
-  [38, "Decay" ],
-  [39, "Ice Storm" ],
-  [40, "Nova" ],
-  [41, "Twisting Slash" ],
-  [42, "Rageful Blow" ],
-  [43, "Death Stab" ],
-  [47, "Impale" ],
-  [48, "Greater Life" ],
-  [49, "Fire Breath" ],
-  [50, "Monster Area Attack" ],
-  [51, "Ice Arrow" ],
-  [52, "Penetration" ],
-  [55, "Fire Slash" ],
-  [56, "Power Slash" ],
-  [60, "Force" ],
-  [61, "Fire Burst" ],
-  [62, "Earthquake" ],
-  [63, "Summon Party" ],
-  [64, "Greater Critical Damage" ],
-  [65, "Electric Spark" ],
-  [66, "Force Wave" ],
-  [200, "Monster Summon" ],
-  [201, "Magic Damage Immunity" ],
-  [202, "Physi Damage Immunity"],
-];
 
 ---
 
@@ -74,7 +14,13 @@ const skills = [
 
 
 
-			<MuTable columns={columns} data={skills} />
+			<div class="skill-search" role="search">
+				<label class="field-label" for="skillSearch">Buscar skill</label>
+				<input id="skillSearch" type="search" placeholder="Nombre o ID, por ejemplo: evil spirit o 9" autocomplete="off" spellcheck="false" />
+				<p id="skillCount" class="count" aria-live="polite">{skills.length} skills</p>
+			</div>
+
+			<MuTable columns={columns} data={skills} id="skillRows" />
 
 			<p class="back"><a href="/help">← Volver al manual</a></p>
 
@@ -83,6 +29,42 @@ const skills = [
 
 	</Main>
 </Layout>
+<script>
+	const input = document.querySelector<HTMLInputElement>('#skillSearch')!;
+	const count = document.querySelector<HTMLElement>('#skillCount')!;
+	const rows = [...document.querySelectorAll<HTMLTableRowElement>('#skillRows tr')];
+
+	// sin mayúsculas, acentos ni espacios: "fireball" encuentra "Fire Ball"
+	const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase();
+	const index = rows.map((row) => ({
+		row,
+		id: row.cells[0].textContent!.trim(),
+		name: normalize(row.cells[1].textContent!),
+	}));
+
+	const filter = () => {
+		const query = normalize(input.value);
+		const byId = /^\d+$/.test(query);
+		let visible = 0;
+		for (const { row, id, name } of index) {
+			const match = byId ? id.startsWith(query) : name.includes(query);
+			row.hidden = !match;
+			if (match) visible++;
+		}
+		count.textContent = visible === 0
+			? 'No encontramos ningún skill con esa búsqueda.'
+			: `${visible} ${visible === 1 ? 'skill' : 'skills'}`;
+	};
+
+	input.addEventListener('input', filter);
+	filter(); // el navegador puede restaurar la búsqueda al volver atrás
+</script>
+
 <style>
+	.skill-search .count {
+		margin: 8px 0 0;
+		font-size: 13px;
+	}
+
 	.back { text-align: center; }
 </style>

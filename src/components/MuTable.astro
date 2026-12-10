@@ -4,9 +4,11 @@ interface Props {
   columns: string[],
   data: (string | number)[][]
   id?: string
+  /** Fila (por su primera columna) cuya última celda muestra además el contenido del slot. */
+  detailRow?: string
 }
 
-const { title, columns, data, id } = Astro.props
+const { title, columns, data, id, detailRow } = Astro.props
 ---
 
 <div class="table-card mu-table-card">
@@ -20,7 +22,12 @@ const { title, columns, data, id } = Astro.props
     <tbody id={id}>
       {data.map((row) => (
         <tr>
-          {row.map((col) => <td>{col}</td>)}
+          {row.map((col, i) => (
+            <td>
+              {col}
+              {detailRow !== undefined && row[0] === detailRow && i === row.length - 1 && <slot />}
+            </td>
+          ))}
         </tr>
       ))}
     </tbody>
@@ -37,5 +44,13 @@ const { title, columns, data, id } = Astro.props
     color: var(--color-gold-soft);
     font-weight: 700;
     white-space: nowrap;
+  }
+
+  @media (max-width: 600px) {
+    .mu-table-card :global(td:first-child) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 90px;
+    }
   }
 </style>

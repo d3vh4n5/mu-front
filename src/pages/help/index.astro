@@ -2,9 +2,11 @@
 import Main from '../../components/Main.astro';
 import Layout from '../../layouts/Layout.astro';
 import MuTable from '../../components/MuTable.astro';
+import AttackCommandHelper from '../../components/AttackCommandHelper.astro';
 
 const title = "Comandos del servidor"
 const columns = ["Comando", "Descripción"]
+const attackCommand = "/attack <on> <buff> <skill>"
 const commands = [
     ["/reset", "Reinicia el personaje" ],
     ["/pkclear", "Quita el estado PK" ],
@@ -16,13 +18,23 @@ const commands = [
     ["/post <msg>", "Mensaje global" ],
     ["/party <msg>", "Mensaje al party" ],
     ["/whisper <msg>", "Mensaje al jugador" ],
-    ["/pickset <item>", "Setea un item para pickear automaticamente. Ej: /pickset Zen" ],
-    ["/pick on", "Activa el auto pick" ],
-    ["/pickclear", "Limpia todos los pickset que tenes" ],
+    ["/pick <zen> <joyas> <exc> <ancient>", "Activa el auto pick. Usa 1 para juntar y 0 para no juntar. Ej: /pick 1 1 1 1 (junta todo)" ],
+    ["/pick", "Si el auto pick está activado, lo apaga. Si está apagado, lo activa con la última configuración" ],
+    ["/pickset <palabra>", "Junta también los ítems que tengan esa palabra en el nombre. Ej: /pickset bless" ],
+    ["/pickclear", "Apaga el auto pick y borra toda su configuración" ],
     ["/re auto", "Aceptar automaticamente las request" ],
     ["/re off", "Desactiva el /re auto" ],
     ["/<num> /<comando y/o opciones>", "Se usa para crear macros que luego se activan usando alt + <num>" ],
-    ["/attack <on> <buff> <skill>", "Autoataque. Ej: /attack 1 0 61 (activar, sin buff, skill 61)"],
+    [attackCommand, "Autoataque. Ej: /attack 1 0 61 (activar, sin buff, skill 61)"],
+  ]
+
+const pickColumns = ["Ejemplo", "Qué junta"]
+const pickExamples = [
+    ["/pick 1 1 1 1", "Todo: zen, joyas, excelentes y ancient" ],
+    ["/pick 0 1 1 1", "Todo menos el zen" ],
+    ["/pick 0 0 1 0", "Solo excelentes" ],
+    ["/pick 0 0 1 1", "Solo excelentes y ancient" ],
+    ["/pickset bless", "Agrega a la lista los ítems con \"bless\" en el nombre, como Jewel of Bless" ],
   ]
 
 ---
@@ -80,10 +92,42 @@ const commands = [
         title={title}
         columns={columns}
         data={commands}
+        detailRow={attackCommand}
+      >
+        <AttackCommandHelper />
+      </MuTable>
+
+      <div class="cta">
+        <a class="btn" href="/help/skills">Ver lista de skills</a>
+      </div>
+
+      <h3 id="auto-pick">Cómo usar el auto pick</h3>
+      <p>
+        El comando <code>/pick</code> junta los ítems del suelo por ti. Lleva cuatro números, siempre en este orden: <strong>zen, joyas, excelentes y ancient</strong>. Usa <code>1</code> para juntar y <code>0</code> para no juntar.
+      </p>
+
+      <MuTable
+        title="Ejemplos del auto pick"
+        columns={pickColumns}
+        data={pickExamples}
       />
 
-      <p>Puedes ver la lista de skills <a href="/help/skills">aquí</a></p>
-    
+      <p class="note"><strong>Importante:</strong> no uses <code>/pick on</code>, porque desactiva el zen, las joyas, los excelentes y los ancient.</p>
+      <h4>¿No te junta los excelentes?</h4>
+      <ol class="guide-list">
+        <li>Sal de la zona segura y escribe <code>/pickclear</code>. También borra lo que agregaste con <code>/pickset</code>.</li>
+        <li>Escribe <code>/pick 1 1 1 1</code>.</li>
+        <li>Revisa que el mensaje que aparece diga <code>Exc: 1</code>.</li>
+      </ol>
+      <h4>Ten en cuenta</h4>
+      <ul class="guide-list">
+        <li>El auto pick solo funciona fuera de la zona segura.</li>
+        <li>Para cambiar las opciones cuando ya está activado, escribe el comando dos veces: la primera lo apaga y la segunda lo activa con las opciones nuevas.</li>
+        <li>Junta lo que está a 2 casillas o menos de tu personaje.</li>
+        <li>Necesitas espacio en el inventario: las armas y armaduras ocupan varios casilleros.</li>
+        <li>Durante los primeros 15 segundos, un ítem solo lo pueden juntar su dueño y su party.</li>
+        <li>Con <code>/pickset</code> usa una sola palabra por vez. Puedes agregar hasta 20.</li>
+      </ul>
     </div>
 
 

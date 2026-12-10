@@ -1,0 +1,118 @@
+---
+/**
+ * Ayudante del comando /attack: se elige el skill y arma el comando para copiar.
+ * Va dentro de la fila de /attack en el manual (ver MuTable, detailRow).
+ */
+import { attackSkillsByClass } from '../data/skills.data';
+---
+
+<div class="attack-helper" data-attack-helper>
+  <label class="field-label" for="attackSkill">Arma tu comando</label>
+  <select id="attackSkill" data-skill>
+    <option value="">Elige un skill…</option>
+    {attackSkillsByClass.map((group) => (
+      <optgroup label={group.className}>
+        {group.skills.map(([id, name]) => <option value={id}>{name} ({id})</option>)}
+      </optgroup>
+    ))}
+  </select>
+  <label class="buff">
+    <input type="checkbox" data-buff />
+    Usar también mis buffs
+  </label>
+  <div class="result">
+    <output for="attackSkill" data-command aria-live="polite">/attack 1 0 …</output>
+    <button type="button" class="btn" data-copy disabled>Copiar</button>
+  </div>
+  <small>Debes tener el skill aprendido y estar fuera de la zona segura.</small>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-attack-helper]').forEach((root) => {
+    const skill = root.querySelector<HTMLSelectElement>('[data-skill]')!;
+    const buff = root.querySelector<HTMLInputElement>('[data-buff]')!;
+    const output = root.querySelector<HTMLOutputElement>('[data-command]')!;
+    const copy = root.querySelector<HTMLButtonElement>('[data-copy]')!;
+
+    const update = () => {
+      output.textContent = `/attack 1 ${buff.checked ? 1 : 0} ${skill.value || '…'}`;
+      copy.disabled = !skill.value;
+      copy.textContent = 'Copiar';
+    };
+
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(output.textContent ?? '');
+        copy.textContent = '¡Copiado!';
+      } catch {
+        // sin permiso de portapapeles: se deja seleccionado para copiarlo a mano
+        getSelection()?.selectAllChildren(output);
+        copy.textContent = 'Usa Ctrl+C';
+      }
+      setTimeout(() => { copy.textContent = 'Copiar'; }, 1500);
+    });
+
+    skill.addEventListener('change', update);
+    buff.addEventListener('change', update);
+    update(); // el navegador puede restaurar lo elegido al volver atrás
+  });
+</script>
+
+<style>
+  .attack-helper {
+    display: grid;
+    gap: 8px;
+    max-width: 340px;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--color-primary-soft) 45%, transparent);
+    border-radius: 8px;
+    background: rgba(89, 43, 173, 0.18);
+  }
+
+  .attack-helper .field-label {
+    margin: 0;
+  }
+
+  .attack-helper option,
+  .attack-helper optgroup {
+    color: #f3e8d2;
+    background: #160a06;
+  }
+
+  .buff {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .result output {
+    flex: 1 1 130px;
+    padding: 8px 10px;
+    font-family: Consolas, Menlo, monospace;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--color-gold-soft);
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: 5px;
+  }
+
+  .result .btn {
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .result .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+</style>
