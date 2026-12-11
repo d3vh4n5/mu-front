@@ -1,4 +1,6 @@
 ---
+import VipBadge from './VipBadge.astro'
+
 interface Props {
   title?: string,
   columns: string[],
@@ -6,9 +8,11 @@ interface Props {
   id?: string
   /** Fila (por su primera columna) cuya última celda muestra además el contenido del slot. */
   detailRow?: string
+  /** Filas (por su primera columna) que son solo para VIP: llevan la etiqueta. */
+  vipRows?: string[]
 }
 
-const { title, columns, data, id, detailRow } = Astro.props
+const { title, columns, data, id, detailRow, vipRows = [] } = Astro.props
 ---
 
 <div class="table-card mu-table-card">
@@ -25,6 +29,7 @@ const { title, columns, data, id, detailRow } = Astro.props
           {row.map((col, i) => (
             <td>
               {col}
+              {i === 0 && vipRows.includes(String(col)) && <VipBadge />}
               {detailRow !== undefined && row[0] === detailRow && i === row.length - 1 && <slot />}
             </td>
           ))}

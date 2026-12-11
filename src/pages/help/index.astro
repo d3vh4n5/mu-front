@@ -2,11 +2,13 @@
 import Main from '../../components/Main.astro';
 import Layout from '../../layouts/Layout.astro';
 import MuTable from '../../components/MuTable.astro';
+import VipBadge from '../../components/VipBadge.astro';
 import AttackCommandHelper from '../../components/AttackCommandHelper.astro';
 
 const title = "Comandos del servidor"
 const columns = ["Comando", "Descripción"]
 const attackCommand = "/attack <on> <buff> <skill>"
+const wareCommand = "/ware <número>"
 const commands = [
     ["/reset", "Reinicia el personaje" ],
     ["/pkclear", "Quita el estado PK" ],
@@ -25,6 +27,7 @@ const commands = [
     ["/pack", "Muestra las joyas que tienes guardadas en el banco" ],
     ["/pack <joya> <cantidad>", "Guarda joyas en el banco y libera espacio en el inventario. Ej: /pack bless 10. Con /pack all guardas todas" ],
     ["/unpack <joya> <cantidad>", "Saca joyas del banco. Ej: /unpack bless 10. Con /unpack all sacas todas las que entren" ],
+    [wareCommand, "Cambia de baúl. Los VIP tienen 3: /ware 0 (el normal), /ware 1 y /ware 2" ],
     ["/re auto", "Aceptar automaticamente las request" ],
     ["/re off", "Desactiva el /re auto" ],
     ["/<num> /<comando y/o opciones>", "Se usa para crear macros que luego se activan usando alt + <num>" ],
@@ -107,6 +110,7 @@ const bankExamples = [
         columns={columns}
         data={commands}
         detailRow={attackCommand}
+        vipRows={[wareCommand]}
       >
         <AttackCommandHelper />
       </MuTable>
@@ -160,6 +164,21 @@ const bankExamples = [
         <li>Cierra el trade, el baúl, las tiendas y la Chaos Machine antes de usarlo.</li>
         <li>Para comerciar tus joyas, primero sácalas del banco.</li>
         <li>Cada joya ocupa un casillero al sacarla. Si no entran todas, el resto queda guardado.</li>
+      </ul>
+
+      <h3 id="baules-extra">Baúles extra <VipBadge /></h3>
+      <p>
+        Las cuentas VIP tienen <strong>3 baúles</strong>: el normal y 2 extra, del mismo tamaño y cada uno con su propio zen.
+      </p>
+      <ol class="guide-list">
+        <li>Cierra el baúl y elige cuál quieres usar: <code>/ware 0</code> es el normal, y <code>/ware 1</code> y <code>/ware 2</code> son los extra.</li>
+        <li>Habla con el NPC del baúl para abrirlo.</li>
+      </ol>
+      <h4>Ten en cuenta</h4>
+      <ul class="guide-list">
+        <li>Cada vez que entras al juego vuelves al baúl normal.</li>
+        <li>Los baúles son de tu cuenta: los comparten todos tus personajes.</li>
+        <li>Si se te vence el VIP, no pierdes tus ítems: los baúles extra quedan bloqueados hasta que lo renueves.</li>
       </ul>
     </div>
 

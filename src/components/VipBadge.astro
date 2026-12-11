@@ -1,0 +1,33 @@
+---
+// Etiqueta "VIP" con corona, para marcar lo que es solo para cuentas VIP.
+---
+
+<a class="vip-badge" href="/vip" title="Solo para cuentas VIP" aria-label="Solo para cuentas VIP">
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+    <path d="M3 18h18v3H3zM2 6l5.5 4L12 3l4.5 7L22 6l-2 10H4z"></path>
+  </svg>
+  VIP
+</a>
+
+<style>
+  .vip-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border: 1px solid var(--color-danger);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-danger) 18%, transparent);
+    color: var(--color-danger);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.5;
+    text-decoration: none;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  .vip-badge:hover {
+    background: color-mix(in srgb, var(--color-danger) 32%, transparent);
+  }
+</style>
