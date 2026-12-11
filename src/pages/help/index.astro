@@ -22,6 +22,9 @@ const commands = [
     ["/pick", "Si el auto pick está activado, lo apaga. Si está apagado, lo activa con la última configuración" ],
     ["/pickset <palabra>", "Junta también los ítems que tengan esa palabra en el nombre. Ej: /pickset bless" ],
     ["/pickclear", "Apaga el auto pick y borra toda su configuración" ],
+    ["/pack", "Muestra las joyas que tienes guardadas en el banco" ],
+    ["/pack <joya> <cantidad>", "Guarda joyas en el banco y libera espacio en el inventario. Ej: /pack bless 10. Con /pack all guardas todas" ],
+    ["/unpack <joya> <cantidad>", "Saca joyas del banco. Ej: /unpack bless 10. Con /unpack all sacas todas las que entren" ],
     ["/re auto", "Aceptar automaticamente las request" ],
     ["/re off", "Desactiva el /re auto" ],
     ["/<num> /<comando y/o opciones>", "Se usa para crear macros que luego se activan usando alt + <num>" ],
@@ -35,6 +38,17 @@ const pickExamples = [
     ["/pick 0 0 1 0", "Solo excelentes" ],
     ["/pick 0 0 1 1", "Solo excelentes y ancient" ],
     ["/pickset bless", "Agrega a la lista los ítems con \"bless\" en el nombre, como Jewel of Bless" ],
+  ]
+
+const bankColumns = ["Ejemplo", "Qué hace"]
+const bankExamples = [
+    ["/pack", "Muestra tu saldo" ],
+    ["/pack bless 10", "Guarda 10 Bless" ],
+    ["/pack bless", "Guarda todas las Bless" ],
+    ["/pack all", "Guarda todas las joyas" ],
+    ["/unpack bless 10", "Saca 10 Bless" ],
+    ["/unpack bless", "Saca todas las Bless que entren en el inventario" ],
+    ["/unpack all", "Saca todas las joyas que entren en el inventario" ],
   ]
 
 ---
@@ -127,6 +141,25 @@ const pickExamples = [
         <li>Necesitas espacio en el inventario: las armas y armaduras ocupan varios casilleros.</li>
         <li>Durante los primeros 15 segundos, un ítem solo lo pueden juntar su dueño y su party.</li>
         <li>Con <code>/pickset</code> usa una sola palabra por vez. Puedes agregar hasta 20.</li>
+      </ul>
+
+      <h3 id="banco-de-joyas">Cómo usar el banco de joyas</h3>
+      <p>
+        Con <code>/pack</code> guardas tus joyas en el banco para que no ocupen lugar en el inventario, y con <code>/unpack</code> las vuelves a sacar. Puedes guardar <strong>bless, soul, life, chaos y creation</strong>.
+      </p>
+
+      <MuTable
+        title="Ejemplos del banco de joyas"
+        columns={bankColumns}
+        data={bankExamples}
+      />
+
+      <h4>Ten en cuenta</h4>
+      <ul class="guide-list">
+        <li>El banco es de tu cuenta: puedes guardar joyas con un personaje y sacarlas con otro.</li>
+        <li>Cierra el trade, el baúl, las tiendas y la Chaos Machine antes de usarlo.</li>
+        <li>Para comerciar tus joyas, primero sácalas del banco.</li>
+        <li>Cada joya ocupa un casillero al sacarla. Si no entran todas, el resto queda guardado.</li>
       </ul>
     </div>
 
