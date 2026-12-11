@@ -515,7 +515,7 @@ const commands = [
     freePoints: number;
     money: number;
     stats: Stats;
-    pk: { level: number; count: number; isPk: boolean };
+    pk: { level: number; count: number; isPk: boolean; clearCost: number };
     map: { name: string; x: number; y: number };
     banned: boolean;
     canReset: boolean;
@@ -626,7 +626,7 @@ const commands = [
         chip('Costo', `${fmt(rules.resetMoney)} zen`),
         chip('Puntos por reset', fmt(rules.resetPoint)),
         chip('Máximo', `${rules.resetLimit} resets`),
-        chip('Limpiar PK', `${fmt(rules.pkClearMoney)} zen`),
+        chip('Limpiar PK', `${fmt(rules.pkClearMoney)} zen por muerte`),
       ].join('');
     }
   }
@@ -639,7 +639,7 @@ const commands = [
     const message = cardMessages.get(c.name);
 
     const resetTitle = locked ? lockedTitle : c.canReset ? `Cuesta ${fmt(data.rules.resetMoney)} zen` : `Requiere: ${c.resetBlockers.join(', ')}`;
-    const pkTitle = locked ? lockedTitle : c.pk.isPk ? `Cuesta ${fmt(data.rules.pkClearMoney)} zen` : 'No tiene estado PK';
+    const pkTitle = locked ? lockedTitle : c.pk.isPk ? `Cuesta ${fmt(c.pk.clearCost)} zen` : 'No tiene estado PK';
 
     const pointsForm = openPointsFor === c.name ? `
       <form class="points-form" data-points-form="${esc(c.name)}">
@@ -758,7 +758,11 @@ const commands = [
         charactersEl.querySelector<HTMLInputElement>(`[data-points-form="${CSS.escape(name)}"] input`)?.focus();
         break;
       case 'pk-clear':
-        if (confirm(`¿Limpiar el PK de ${name}? Se cobrarán ${fmt(rules.pkClearMoney)} zen.`)) runAction(name, 'pk-clear');
+        {
+          const pk = state.characters.find((c) => c.name === name)?.pk;
+          const cost = pk ? `${fmt(pk.clearCost)} zen (${pk.count} muertes)` : `${fmt(rules.pkClearMoney)} zen por muerte`;
+          if (confirm(`¿Limpiar el PK de ${name}? Se cobrarán ${cost}.`)) runAction(name, 'pk-clear');
+        }
         break;
       case 'unstuck':
         if (confirm(`¿Mover a ${name} a Lorencia?`)) runAction(name, 'unstuck');
