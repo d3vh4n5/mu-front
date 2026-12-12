@@ -1,5 +1,5 @@
 /** Decisiones de la vista de interacciones, sin DOM (se prueban con node --test). */
-import type { PollState, ReactionCode } from '../news-interactions.ts';
+import { REACTIONS, type PollState, type ReactionCode } from '../news-interactions.ts';
 
 export type PollMode = 'results' | 'login' | 'ineligible' | 'vote';
 
@@ -17,4 +17,21 @@ export function nextReaction(mine: ReactionCode | null, clicked: ReactionCode): 
 
 export function percent(votes: number, total: number): number {
   return total > 0 ? Math.round((votes / total) * 100) : 0;
+}
+
+export interface VisibleReaction {
+  code: ReactionCode;
+  emoji: string;
+  label: string;
+  count: number;
+  mine: boolean;
+}
+
+/** Las reacciones que ya usó alguien (como en Slack), en el orden fijo de la lista. */
+export function visibleReactions(counts: Record<ReactionCode, number>, mine: ReactionCode | null): VisibleReaction[] {
+  return REACTIONS.filter(({ code }) => (counts[code] ?? 0) > 0).map((r) => ({
+    ...r,
+    count: counts[r.code],
+    mine: r.code === mine,
+  }));
 }

@@ -50,6 +50,21 @@ const { state } = Astro.props;
   .ni-reaction.mine { border-color: var(--color-gold-soft); background: color-mix(in srgb, var(--color-primary) 35%, transparent); }
   .ni-reaction:disabled { cursor: default; }
   .ni-reaction:not(:disabled):hover { border-color: var(--color-primary-soft); }
+  .ni-picker { position: relative; }
+  .ni-add { opacity: 0.8; }
+  .ni-add[aria-expanded='true'], .ni-add:not(:disabled):hover { opacity: 1; }
+  .ni-picker-menu {
+    position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20;
+    display: grid; grid-template-columns: repeat(5, 36px); gap: 4px; padding: 6px;
+    border-radius: 8px; border: 1px solid color-mix(in srgb, var(--color-gold-soft) 45%, transparent);
+    background: var(--bg); box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+  }
+  .ni-picker-menu button {
+    width: 36px; height: 36px; border: 1px solid transparent; border-radius: 6px;
+    background: none; font-size: 20px; line-height: 1; cursor: pointer;
+  }
+  .ni-picker-menu button:not(:disabled):hover, .ni-picker-menu button:focus-visible { background: var(--bg-transparent); border-color: var(--color-primary-soft); }
+  .ni-picker-menu button.mine { border-color: var(--color-gold-soft); background: color-mix(in srgb, var(--color-primary) 35%, transparent); }
 
   .ni-comments { display: grid; gap: 10px; }
   .ni-comments h2 { margin: 0; font-size: 18px; }

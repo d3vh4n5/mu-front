@@ -5,7 +5,7 @@
  * Todo texto escrito por usuarios se pinta con textContent.
  */
 import { REACTIONS, type NewsInteractions, type ReactionCode } from '../news-interactions.ts';
-import { nextReaction, percent, pollMode } from './news-interactions-logic.ts';
+import { nextReaction, percent, pollMode, visibleReactions } from './news-interactions-logic.ts';
 
 type El = HTMLElement;
 
@@ -39,6 +39,7 @@ export function mountNewsInteractions(root: El, initial: NewsInteractions): void
   let error = '';
   let draft = '';
   let character = '';
+  let pickerOpen = false;
 
   const base = `/api/account/news/${initial.newsId}`;
 
@@ -143,28 +144,68 @@ export function mountNewsInteractions(root: El, initial: NewsInteractions): void
     return box;
   }
 
+  function reactionTitle(label: string, count: number): string {
+    return `${label}: ${count} ${count === 1 ? 'persona' : 'personas'}`;
+  }
+
+  function react(code: ReactionCode) {
+    pickerOpen = false;
+    void send('/reaction', 'POST', { reaction: nextReaction(state.reactions?.mine ?? null, code) });
+  }
+
+  /** Como en Slack: se ven las reacciones que ya usó alguien y el resto se elige del desplegable. */
   function renderReactions(): El | null {
     const reactions = state.reactions;
     if (!reactions) return null;
     const bar = h('div', { class: 'ni-reactions', attrs: { role: 'group', 'aria-label': 'Reacciones' } });
-    for (const { code, emoji, label } of REACTIONS) {
-      const count = reactions.counts[code] ?? 0;
-      const button = h('button', {
-        class: `ni-reaction${reactions.mine === code ? ' mine' : ''}`,
+    for (const r of visibleReactions(reactions.counts, reactions.mine)) {
+      const chip = h('button', {
+        class: `ni-reaction${r.mine ? ' mine' : ''}`,
         attrs: {
           type: 'button',
-          title: loggedIn ? label : `${label} (ingresá para reaccionar)`,
-          'aria-pressed': String(reactions.mine === code),
+          title: loggedIn ? reactionTitle(r.label, r.count) : `${reactionTitle(r.label, r.count)} (ingresá para reaccionar)`,
+          'aria-label': reactionTitle(r.label, r.count),
+          'aria-pressed': String(r.mine),
         },
-      }, [h('span', { text: emoji, attrs: { 'aria-hidden': 'true' } }), h('span', { text: count ? String(count) : '' })]);
-      button.setAttribute('aria-label', `${label}: ${count}`);
-      button.disabled = busy || !loggedIn;
-      button.addEventListener('click', () => {
-        void send('/reaction', 'POST', { reaction: nextReaction(reactions.mine, code as ReactionCode) });
-      });
-      bar.append(button);
+      }, [h('span', { text: r.emoji, attrs: { 'aria-hidden': 'true' } }), h('span', { text: String(r.count) })]);
+      chip.disabled = busy || !loggedIn;
+      chip.addEventListener('click', () => react(r.code));
+      bar.append(chip);
     }
-    if (!loggedIn) bar.append(loginLink('Ingresá para reaccionar'));
+    if (!loggedIn) {
+      bar.append(loginLink('Ingresá para reaccionar'));
+      return bar;
+    }
+
+    const picker = h('div', { class: 'ni-picker' });
+    const toggle = h('button', {
+      class: 'ni-reaction ni-add',
+      attrs: { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': String(pickerOpen), title: 'Reaccionar' },
+    }, [h('span', { text: '😊', attrs: { 'aria-hidden': 'true' } }), h('span', { text: '+' })]);
+    toggle.setAttribute('aria-label', 'Reaccionar');
+    toggle.disabled = busy;
+    toggle.addEventListener('click', () => {
+      pickerOpen = !pickerOpen;
+      render();
+      if (pickerOpen) root.querySelector<HTMLButtonElement>('.ni-picker-menu button')?.focus();
+    });
+    picker.append(toggle);
+    if (pickerOpen) {
+      const menu = h('div', { class: 'ni-picker-menu', attrs: { role: 'menu', 'aria-label': 'Elegí una reacción' } });
+      for (const { code, emoji, label } of REACTIONS) {
+        const mine = reactions.mine === code;
+        const option = h('button', {
+          class: mine ? 'mine' : '',
+          attrs: { type: 'button', role: 'menuitem', title: mine ? `${label} (sacar)` : label, 'aria-label': label },
+          text: emoji,
+        });
+        option.disabled = busy;
+        option.addEventListener('click', () => react(code));
+        menu.append(option);
+      }
+      picker.append(menu);
+    }
+    bar.append(picker);
     return bar;
   }
 
@@ -280,6 +321,22 @@ export function mountNewsInteractions(root: El, initial: NewsInteractions): void
     }
     render();
   }
+
+  // El desplegable se cierra con un clic afuera o con Escape
+  document.addEventListener('click', (event) => {
+    // closest y no contains: al abrir se vuelve a pintar y el botón tocado ya no está en la página
+    if (pickerOpen && !(event.target instanceof Element && event.target.closest('.ni-picker'))) {
+      pickerOpen = false;
+      render();
+    }
+  });
+  root.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && pickerOpen) {
+      pickerOpen = false;
+      render();
+      root.querySelector<HTMLButtonElement>('.ni-add')?.focus();
+    }
+  });
 
   render();
   void load();
