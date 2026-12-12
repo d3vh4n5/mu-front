@@ -22,8 +22,10 @@ const findImage = (slug: string) =>
  */
 type Slot = { h: number; m: number; label?: string };
 
-// Zona horaria del reloj de la máquina donde corre el GameServer
-const SERVER_TIME_ZONE = "America/Argentina/Buenos_Aires";
+// Los horarios son la hora de pared del GameServer. El desfase real de esa
+// máquina se pide a /api/server-time (GETDATE del SQL, mismo VPS); esta zona
+// solo se usa si esa consulta falla.
+const FALLBACK_TIME_ZONE = "America/Argentina/Buenos_Aires";
 
 const everyHours = (step: number, start: number, minute: number): Slot[] =>
     Array.from({ length: 24 / step }, (_, i) => ({ h: start + i * step, m: minute }));
@@ -78,7 +80,7 @@ const events = [
 }));
 ---
 
-<nav class="event-banners" aria-label="Eventos del servidor" data-time-zone={SERVER_TIME_ZONE}>
+<nav class="event-banners" aria-label="Eventos del servidor" data-time-zone={FALLBACK_TIME_ZONE}>
     {events.map((event) => (
         <a
             href={event.href}
@@ -114,18 +116,27 @@ const events = [
             )}
         </a>
     ))}
-    <p class="event-tz">Horarios del servidor (hora de Argentina)</p>
+    <p class="event-tz">Horarios en tu hora local</p>
 </nav>
 
 <script>
+    import { loadServerClock } from "../lib/client/server-clock";
+
     type Slot = { h: number; m: number; label?: string };
 
     const container = document.querySelector<HTMLElement>(".event-banners");
     const timeZone = container?.dataset.timeZone || "America/Argentina/Buenos_Aires";
     const pad = (n: number) => String(n).padStart(2, "0");
 
+    // Minutos que el GameServer está adelante de UTC (null hasta que llegue)
+    let serverOffset: number | null = null;
+
     // Minutos transcurridos del día según el reloj del servidor
     function serverMinutesNow(): number {
+        if (serverOffset !== null) {
+            const wall = new Date(Date.now() + serverOffset * 60_000);
+            return wall.getUTCHours() * 60 + wall.getUTCMinutes();
+        }
         const parts = new Intl.DateTimeFormat("en-GB", {
             timeZone,
             hour: "2-digit",
@@ -134,6 +145,12 @@ const events = [
         }).formatToParts(new Date());
         const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
         return get("hour") * 60 + get("minute");
+    }
+
+    // Hora local de quien mira para algo que arranca en `wait` minutos
+    function localClock(wait: number): string {
+        const start = new Date((Math.floor(Date.now() / 60_000) + wait) * 60_000);
+        return `${pad(start.getHours())}:${pad(start.getMinutes())}`;
     }
 
     function formatWait(minutes: number): string {
@@ -174,7 +191,7 @@ const events = [
                 return { li, order: -1 };
             }
             if (!next) return { li, order: Infinity };
-            if (time) time.textContent = `${pad(next.slot.h)}:${pad(next.slot.m)} · ${formatWait(next.wait)}`;
+            if (time) time.textContent = `${localClock(next.wait)} · ${formatWait(next.wait)}`;
             return { li, order: next.wait };
         });
         rows.sort((a, b) => a.order - b.order).forEach(({ li }) => list.appendChild(li));
@@ -201,13 +218,18 @@ const events = [
 
             // Próximo horario (puede ser al día siguiente)
             const name = next.slot.label ? `${next.slot.label} · ` : "";
-            label.textContent = `Próximo: ${name}${pad(next.slot.h)}:${pad(next.slot.m)} · ${formatWait(next.wait)}`;
+            label.textContent = `Próximo: ${name}${localClock(next.wait)} · ${formatWait(next.wait)}`;
             banner.classList.remove("is-live");
         });
     }
 
     update();
     setInterval(update, 30_000);
+    loadServerClock().then((clock) => {
+        if (!clock) return;
+        serverOffset = clock.utcOffsetMinutes;
+        update();
+    });
 </script>
 
 <style>
