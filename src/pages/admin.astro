@@ -1504,7 +1504,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           ${renderChat(t.messages, {
             viewer: 'staff',
             fileUrl: (fileId) => `/api/admin/tickets/${t.id}/attachments/${fileId}`,
-            label: (m) => (m.author === 'staff' ? `Staff · ${m.authorName ?? '-'}` : `${t.account} (jugador)`),
+            label: (m) => (m.author === 'staff' ? `${m.authorName ?? 'Staff'} · Staff` : `${t.account} (jugador)`),
             fullDate: formatServerDate,
           })}
           ${t.status === 'closed' ? '<p class="tchat-notice">Ticket cerrado. Si respondés sin cerrarlo, se vuelve a abrir.</p>' : ''}

@@ -73,6 +73,8 @@ const events = [
     ...event,
     href: `/help#evento-${event.slug}`,
     image: findImage(event.slug),
+    // Con varios tipos (invasiones), un contador por cada uno
+    labels: [...new Set(event.schedule.map((s: Slot) => s.label).filter(Boolean))] as string[],
 }));
 ---
 
@@ -98,7 +100,18 @@ const events = [
                 <strong>{event.name}</strong>
                 <small>{event.tagline}</small>
             </span>
-            <span class="event-next" data-next>&nbsp;</span>
+            {event.labels.length > 1 ? (
+                <ul class="event-multi" data-next-list>
+                    {event.labels.map((label) => (
+                        <li data-label={label}>
+                            <span class="event-multi-name">{label}</span>
+                            <span class="event-multi-time" data-time>&nbsp;</span>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <span class="event-next" data-next>&nbsp;</span>
+            )}
         </a>
     ))}
     <p class="event-tz">Horarios del servidor (hora de Argentina)</p>
@@ -132,20 +145,54 @@ const events = [
         return text.replace(/ /g, " ");
     }
 
+    // Minutos que faltan para el próximo horario y si hay uno en curso
+    function status(schedule: Slot[], duration: number, now: number) {
+        const running = schedule.find((slot) => {
+            const elapsed = (now - (slot.h * 60 + slot.m) + 1440) % 1440;
+            return elapsed < duration;
+        });
+        const next = schedule
+            .map((slot) => ({ slot, wait: (slot.h * 60 + slot.m - now + 1440) % 1440 }))
+            .sort((a, b) => a.wait - b.wait)[0];
+        return { running, next };
+    }
+
+    // Un renglón por tipo, el que viene antes arriba (los en curso primero)
+    function updateList(banner: HTMLElement, list: HTMLElement, schedule: Slot[], duration: number, now: number) {
+        let anyLive = false;
+        const rows = [...list.querySelectorAll<HTMLElement>("li[data-label]")].map((li) => {
+            const { running, next } = status(
+                schedule.filter((slot) => slot.label === li.dataset.label),
+                duration,
+                now,
+            );
+            const time = li.querySelector<HTMLElement>("[data-time]");
+            li.classList.toggle("is-live", Boolean(running));
+            if (running) {
+                anyLive = true;
+                if (time) time.textContent = "¡En curso!";
+                return { li, order: -1 };
+            }
+            if (!next) return { li, order: Infinity };
+            if (time) time.textContent = `${pad(next.slot.h)}:${pad(next.slot.m)} · ${formatWait(next.wait)}`;
+            return { li, order: next.wait };
+        });
+        rows.sort((a, b) => a.order - b.order).forEach(({ li }) => list.appendChild(li));
+        banner.classList.toggle("is-live", anyLive);
+    }
+
     function update() {
         const now = serverMinutesNow();
         container?.querySelectorAll<HTMLElement>(".event-banner").forEach((banner) => {
-            const label = banner.querySelector<HTMLElement>("[data-next]");
-            if (!label) return;
             const schedule: Slot[] = JSON.parse(banner.dataset.schedule || "[]");
             const duration = Number(banner.dataset.duration || 0);
             if (!schedule.length) return;
+            const list = banner.querySelector<HTMLElement>("[data-next-list]");
+            if (list) return updateList(banner, list, schedule, duration, now);
+            const label = banner.querySelector<HTMLElement>("[data-next]");
+            if (!label) return;
 
-            // ¿Hay uno en curso?
-            const running = schedule.find((slot) => {
-                const elapsed = (now - (slot.h * 60 + slot.m) + 1440) % 1440;
-                return elapsed < duration;
-            });
+            const { running, next } = status(schedule, duration, now);
             if (running) {
                 label.textContent = `¡En curso!${running.label ? ` ${running.label}` : ""}`;
                 banner.classList.add("is-live");
@@ -153,9 +200,6 @@ const events = [
             }
 
             // Próximo horario (puede ser al día siguiente)
-            const next = schedule
-                .map((slot) => ({ slot, wait: (slot.h * 60 + slot.m - now + 1440) % 1440 }))
-                .sort((a, b) => a.wait - b.wait)[0];
             const name = next.slot.label ? `${next.slot.label} · ` : "";
             label.textContent = `Próximo: ${name}${pad(next.slot.h)}:${pad(next.slot.m)} · ${formatWait(next.wait)}`;
             banner.classList.remove("is-live");
@@ -296,6 +340,44 @@ const events = [
         animation: live-pulse 1.2s ease-in-out infinite;
     }
 
+    .event-multi {
+        display: grid;
+        gap: 2px;
+        margin: 6px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: 10px;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+
+    .event-multi li {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .event-multi-name {
+        opacity: 0.85;
+        white-space: nowrap;
+    }
+
+    .event-multi-time {
+        font-weight: 700;
+        white-space: nowrap;
+        color: color-mix(in srgb, var(--accent) 45%, #fff3d6);
+    }
+
+    .event-multi li.is-live .event-multi-time {
+        color: #fff;
+    }
+
+    .event-multi li.is-live .event-multi-time::before {
+        content: "●";
+        margin-right: 4px;
+        color: var(--accent);
+        animation: live-pulse 1.2s ease-in-out infinite;
+    }
+
     .event-tz {
         margin: 2px 0 0;
         font-size: 9px;
@@ -308,7 +390,8 @@ const events = [
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .event-banner.is-live .event-next::before { animation: none; }
+        .event-banner.is-live .event-next::before,
+        .event-multi li.is-live .event-multi-time::before { animation: none; }
         .event-banner { transition: none; }
         .event-banner:hover,
         .event-banner:hover .event-photo { transform: none; }

@@ -1105,7 +1105,7 @@ const commands = [
               ${renderChat(t.messages, {
                 viewer: 'player',
                 fileUrl: fileUrl(t.code),
-                label: (m) => (m.author === 'staff' ? 'Staff Mu Campana' : 'Vos'),
+                label: (m) => (m.author === 'staff' ? (m.authorName ? `${m.authorName} · Staff` : 'Staff Mu Campana') : 'Vos'),
                 fullDate: formatServerDate,
               })}
               ${closed ? '<p class="tchat-notice">El staff cerró este ticket. Si respondés, se vuelve a abrir.</p>' : ''}
