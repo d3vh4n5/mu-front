@@ -17,7 +17,7 @@ const ALLOWED: Record<string, RegExp[]> = {
   POST: [
     /^accounts\/[^/]{1,10}\/(ban|unban|vip|verify-email)$/,
     /^characters\/[^/]{1,10}\/(ban|unban|gm|ungm|edit)$/,
-    /^news$/,
+    /^news$/, /^news\/images$/,
     /^promotions$/,
     /^promotions\/\d{1,9}\/cancel$/,
     /^payments\/[0-9a-fA-F-]{36}\/(recheck|deliver|revoke|resend-mail)$/,
