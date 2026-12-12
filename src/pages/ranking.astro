@@ -1,0 +1,404 @@
+---
+import Main from '../components/Main.astro';
+import Layout from '../layouts/Layout.astro';
+import { apiKey, apiUrl } from './api/config/config';
+
+export const prerender = false;
+
+type RankingItem = {
+	rank: number;
+	name: string;
+	className: string;
+	level: number;
+	resets: number;
+	guild: string | null;
+	online: boolean;
+};
+
+type RankingPage = {
+	items: RankingItem[];
+	page: number;
+	pageSize: number;
+	total: number;
+	totalPages: number;
+};
+
+/** Filtro por clase base: cada una incluye su evolución. */
+const CLASSES = [
+	{ key: '', label: 'Todas' },
+	{ key: 'dw', label: 'Dark Wizard / Soul Master' },
+	{ key: 'dk', label: 'Dark Knight / Blade Knight' },
+	{ key: 'elf', label: 'Fairy Elf / Muse Elf' },
+	{ key: 'mg', label: 'Magic Gladiator' },
+	{ key: 'dl', label: 'Dark Lord' },
+];
+const PAGE_SIZES = [10, 25, 50, 100];
+
+// Parámetros de la URL, saneados (la API vuelve a validarlos)
+const params = Astro.url.searchParams;
+const cls = CLASSES.some((c) => c.key === params.get('class')) ? params.get('class')! : '';
+const search = (params.get('search') ?? '').trim().replace(/[[\]%_"\\]/g, '').slice(0, 10);
+const requestedSize = Number.parseInt(params.get('size') ?? '', 10);
+const pageSize = PAGE_SIZES.includes(requestedSize) ? requestedSize : 25;
+const requestedPage = Number.parseInt(params.get('page') ?? '1', 10);
+const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10000) : 1;
+
+let data: RankingPage | null = null;
+try {
+	const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+	if (cls) query.set('class', cls);
+	if (search) query.set('search', search);
+	const res = await fetch(`${apiUrl}/api/v2/ranking/list?${query}`, {
+		cache: 'no-store',
+		headers: { 'x-api-key': apiKey },
+	});
+	if (res.ok) data = (await res.json()) as RankingPage;
+	else console.error('Ranking: la API respondió', res.status);
+} catch (error) {
+	console.error('Ranking: no se pudo conectar con la API', error);
+}
+
+/** Link a esta misma página cambiando sólo algunos filtros. */
+function hrefWith(changes: Record<string, string | number>) {
+	const state: Record<string, string> = {
+		class: cls,
+		search,
+		size: pageSize === 25 ? '' : String(pageSize),
+		page: '',
+	};
+	for (const [key, value] of Object.entries(changes)) state[key] = String(value);
+	if (state.page === '1') state.page = '';
+	if (state.size === '25') state.size = '';
+	const query = new URLSearchParams(Object.entries(state).filter(([, v]) => v !== ''));
+	const qs = query.toString();
+	return qs ? `/ranking?${qs}` : '/ranking';
+}
+
+/** Páginas a mostrar: primera, última y dos a cada lado de la actual, con "…" en los huecos. */
+function pageList(current: number, total: number): (number | null)[] {
+	const wanted = new Set([1, total, current - 2, current - 1, current, current + 1, current + 2]);
+	const pages = [...wanted].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+	const out: (number | null)[] = [];
+	pages.forEach((p, i) => {
+		if (i > 0 && p - pages[i - 1] > 1) out.push(null);
+		out.push(p);
+	});
+	return out;
+}
+
+const totalPages = data?.totalPages ?? 1;
+// Página fuera de rango (link viejo o editado a mano): a la última
+if (data && page > totalPages) return Astro.redirect(hrefWith({ page: totalPages }), 302);
+const currentPage = page;
+const from = data && data.total > 0 ? (currentPage - 1) * pageSize + 1 : 0;
+const to = data ? Math.min(currentPage * pageSize, data.total) : 0;
+---
+
+<Layout heading={{ eyebrow: 'Mu Campana', title: 'Ranking', lead: 'Los guerreros más fuertes del servidor, por resets y nivel.' }} title="Ranking" description="Ranking de personajes de Mu Campana por resets y nivel, con filtro por clase: Dark Wizard, Dark Knight, Elfa, Magic Gladiator y Dark Lord.">
+	<Main sidebar={false}>
+		<section class="ranking-page">
+			<nav class="class-tabs" aria-label="Filtrar por clase">
+				{CLASSES.map((c) => (
+					<a
+						href={hrefWith({ class: c.key, page: 1 })}
+						class:list={['class-tab', { active: c.key === cls }]}
+						aria-current={c.key === cls ? 'page' : undefined}
+					>{c.label}</a>
+				))}
+			</nav>
+
+			<form class="ranking-filters" method="get" action="/ranking">
+				{cls && <input type="hidden" name="class" value={cls} />}
+				<div class="field search-field">
+					<label for="rankSearch">Buscar personaje</label>
+					<input id="rankSearch" name="search" type="search" maxlength="10" placeholder="Nombre" value={search} autocomplete="off" />
+				</div>
+				<div class="field size-field">
+					<label for="rankSize">Por página</label>
+					<select id="rankSize" name="size">
+						{PAGE_SIZES.map((size) => <option value={size} selected={size === pageSize}>{size}</option>)}
+					</select>
+				</div>
+				<button type="submit" class="btn">Buscar</button>
+				{search && <a class="clear-search" href={hrefWith({ search: '', page: 1 })}>Limpiar</a>}
+			</form>
+
+			<div class="table-card">
+				<table class="data-table ranking-table">
+					<thead>
+						<tr>
+							<th scope="col" class="col-pos">#</th>
+							<th scope="col">Personaje</th>
+							<th scope="col" class="col-class">Clase</th>
+							<th scope="col" class="col-guild">Guild</th>
+							<th scope="col" class="num">Nivel</th>
+							<th scope="col" class="num">Resets</th>
+						</tr>
+					</thead>
+					<tbody>
+						{data === null && (
+							<tr><td colspan="6" class="empty">No se pudo cargar el ranking. Prueba de nuevo en unos minutos.</td></tr>
+						)}
+						{data && data.items.length === 0 && (
+							<tr><td colspan="6" class="empty">{search ? `No hay personajes que coincidan con "${search}".` : 'Todavía no hay guerreros en este ranking.'}</td></tr>
+						)}
+						{data?.items.map((p) => (
+							<tr>
+								<td class="col-pos">
+									<span class:list={['rank-pos', { top1: p.rank === 1, top2: p.rank === 2, top3: p.rank === 3 }]}>{p.rank}</span>
+								</td>
+								<th scope="row" class="col-name">
+									<span class:list={['status-dot', { online: p.online }]} title={p.online ? 'En línea' : 'Desconectado'}></span>
+									<span class="sr-only">{p.online ? '(en línea)' : ''}</span>
+									<span class="char-name">{p.name}</span>
+									<small class="char-class-inline">{p.className}</small>
+								</th>
+								<td class="col-class">{p.className}</td>
+								<td class="col-guild">{p.guild ?? '-'}</td>
+								<td class="num">{p.level}</td>
+								<td class="num resets">{p.resets}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+
+			{data && data.total > 0 && (
+				<div class="ranking-footer">
+					<p class="ranking-count">Mostrando {from}–{to} de {data.total} personajes</p>
+					{totalPages > 1 && (
+						<nav class="pagination" aria-label="Páginas del ranking">
+							{currentPage > 1
+								? <a class="page-btn" href={hrefWith({ page: currentPage - 1 })} aria-label="Página anterior">‹</a>
+								: <span class="page-btn disabled" aria-hidden="true">‹</span>}
+							{pageList(currentPage, totalPages).map((p) =>
+								p === null
+									? <span class="page-gap" aria-hidden="true">…</span>
+									: <a
+										class:list={['page-btn', { active: p === currentPage }]}
+										href={hrefWith({ page: p })}
+										aria-current={p === currentPage ? 'page' : undefined}
+									>{p}</a>
+							)}
+							{currentPage < totalPages
+								? <a class="page-btn" href={hrefWith({ page: currentPage + 1 })} aria-label="Página siguiente">›</a>
+								: <span class="page-btn disabled" aria-hidden="true">›</span>}
+						</nav>
+					)}
+				</div>
+			)}
+		</section>
+	</Main>
+</Layout>
+
+<style>
+	.ranking-page {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	/* ---------- Pestañas de clase ---------- */
+	.class-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.class-tab {
+		padding: 8px 14px;
+		border: 1px solid rgba(207, 178, 121, 0.28);
+		border-radius: 999px;
+		background: rgba(22, 10, 6, 0.55);
+		color: var(--fg);
+		font-size: 13px;
+		text-decoration: none;
+		white-space: nowrap;
+		transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+	}
+
+	.class-tab:hover {
+		border-color: rgba(207, 178, 121, 0.55);
+		color: #fff1d6;
+	}
+
+	.class-tab.active {
+		border-color: var(--color-danger);
+		background: linear-gradient(180deg, rgba(120, 30, 10, 0.7), rgba(70, 19, 3, 0.7));
+		color: var(--color-danger);
+		font-weight: 700;
+	}
+
+	/* ---------- Búsqueda ---------- */
+	.ranking-filters {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 12px;
+	}
+
+	.search-field { flex: 1 1 220px; max-width: 320px; }
+	.size-field { flex: 0 0 110px; }
+	.field label { margin-bottom: 4px; }
+
+	.ranking-filters .btn {
+		padding: 10px 18px;
+	}
+
+	.clear-search {
+		align-self: center;
+		font-size: 13px;
+		color: var(--color-gold-soft);
+	}
+
+	/* ---------- Tabla ---------- */
+	.ranking-table th,
+	.ranking-table td {
+		vertical-align: middle;
+	}
+
+	.ranking-table .num {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.ranking-table .col-pos { width: 48px; }
+
+	.ranking-table tbody .col-name {
+		color: #f3e8d2;
+		white-space: nowrap;
+	}
+
+	.char-class-inline {
+		display: none;
+		font-size: 11px;
+		font-weight: 400;
+		opacity: 0.7;
+	}
+
+	.col-guild { color: var(--color-gold-soft); }
+
+	.resets {
+		color: #d4af37;
+		font-weight: 700;
+	}
+
+	.rank-pos {
+		display: inline-grid;
+		place-items: center;
+		min-width: 26px;
+		height: 26px;
+		padding: 0 4px;
+		border-radius: 13px;
+		font-size: 12px;
+		font-weight: 700;
+		color: #f5deb3;
+	}
+
+	.rank-pos.top1 { background: #d4af37; color: #1a1200; }
+	.rank-pos.top2 { background: #b8b8c0; color: #15151a; }
+	.rank-pos.top3 { background: #b0733a; color: #1a0d00; }
+
+	.status-dot {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		margin-right: 8px;
+		border-radius: 50%;
+		background: rgba(207, 178, 121, 0.25);
+		vertical-align: middle;
+	}
+
+	.status-dot.online {
+		background: #4cd964;
+		box-shadow: 0 0 6px rgba(76, 217, 100, 0.8);
+	}
+
+	.empty {
+		padding: 24px;
+		text-align: center;
+		opacity: 0.75;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+
+	/* ---------- Pie: contador y paginación ---------- */
+	.ranking-footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.ranking-count {
+		margin: 0;
+		font-size: 13px;
+		opacity: 0.75;
+	}
+
+	.pagination {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.page-btn,
+	.page-gap {
+		display: inline-grid;
+		place-items: center;
+		min-width: 34px;
+		height: 34px;
+		padding: 0 8px;
+		font-size: 13px;
+	}
+
+	.page-btn {
+		border: 1px solid rgba(207, 178, 121, 0.25);
+		border-radius: 6px;
+		background: rgba(22, 10, 6, 0.55);
+		color: var(--fg);
+		text-decoration: none;
+		transition: background-color 0.15s, border-color 0.15s;
+	}
+
+	a.page-btn:hover {
+		border-color: rgba(207, 178, 121, 0.55);
+		background: rgba(120, 30, 10, 0.3);
+	}
+
+	.page-btn.active {
+		border-color: var(--color-danger);
+		color: var(--color-danger);
+		font-weight: 700;
+	}
+
+	.page-btn.disabled { opacity: 0.35; }
+
+	/* Celular: clase debajo del nombre, sin guild */
+	@media (max-width: 640px) {
+		.col-class,
+		.col-guild { display: none; }
+
+		.char-class-inline {
+			display: block;
+			margin-left: 16px;
+		}
+
+		.ranking-table .col-pos { width: 36px; }
+	}
+</style>
+
+<script>
+	// Cambiar la cantidad por página aplica sin tocar "Buscar" (vuelve a la página 1)
+	document.getElementById('rankSize')?.addEventListener('change', (event) => {
+		(event.target as HTMLSelectElement).form?.requestSubmit();
+	});
+</script>
