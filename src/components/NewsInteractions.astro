@@ -1,0 +1,68 @@
+---
+import type { NewsInteractions } from '../lib/news-interactions';
+
+interface Props {
+  state: NewsInteractions;
+}
+const { state } = Astro.props;
+---
+
+<div class="news-interactions" data-news-interactions={JSON.stringify(state)}></div>
+
+<script>
+  import { mountNewsInteractions } from '../lib/client/news-interactions';
+  import type { NewsInteractions } from '../lib/news-interactions';
+
+  document.querySelectorAll<HTMLElement>('[data-news-interactions]').forEach((root) => {
+    const state = JSON.parse(root.dataset.newsInteractions ?? 'null') as NewsInteractions | null;
+    if (state) mountNewsInteractions(root, state);
+  });
+</script>
+
+<style is:global>
+  .news-interactions { display: grid; gap: 18px; margin-top: 22px; }
+  .news-interactions .ni-muted { margin: 0; font-size: 12px; opacity: 0.75; }
+  .news-interactions .ni-error { margin: 0; color: var(--color-error); font-size: 13px; }
+  .news-interactions .ni-login { font-size: 13px; }
+  .news-interactions .link-button { background: none; border: 0; padding: 0; color: var(--color-primary-soft); text-decoration: underline; cursor: pointer; font: inherit; }
+  .news-interactions .link-button:disabled { cursor: default; opacity: 0.6; }
+
+  .ni-poll { border: 1px solid color-mix(in srgb, var(--color-gold-soft) 35%, transparent); border-radius: 6px; padding: 14px 16px; display: grid; gap: 10px; }
+  .ni-poll-status { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-gold-soft); }
+  .ni-vote { display: grid; gap: 8px; }
+  .ni-choice { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .ni-choice:has(input:disabled) { cursor: default; opacity: 0.7; }
+  .ni-reason { margin: 0; color: var(--color-danger); font-size: 13px; }
+  .ni-vote .btn { justify-self: start; }
+  .ni-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .ni-results li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .ni-results li.mine .ni-option { font-weight: 700; }
+  .ni-track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--bg-transparent); overflow: hidden; }
+  .ni-bar { display: block; height: 100%; background: var(--color-primary-soft); }
+  .ni-results li.mine .ni-bar { background: var(--color-gold-soft); }
+
+  .ni-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ni-reaction {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 9px;
+    border-radius: 16px; border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
+    background: var(--bg-transparent); color: var(--fg); font-size: 14px; cursor: pointer;
+  }
+  .ni-reaction.mine { border-color: var(--color-gold-soft); background: color-mix(in srgb, var(--color-primary) 35%, transparent); }
+  .ni-reaction:disabled { cursor: default; }
+  .ni-reaction:not(:disabled):hover { border-color: var(--color-primary-soft); }
+
+  .ni-comments { display: grid; gap: 10px; }
+  .ni-comments h2 { margin: 0; font-size: 18px; }
+  .ni-comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .ni-comment-list li { padding: 10px 12px; border-radius: 6px; background: var(--bg-transparent); }
+  .ni-comment-head { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+  .ni-comment-head time { font-size: 11px; opacity: 0.7; }
+  .ni-comment-head .ni-delete { margin-left: auto; font-size: 12px; }
+  .ni-comment-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ni-pager { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ni-pager .current { font-weight: 700; text-decoration: none; }
+  .ni-comment-form { display: grid; gap: 8px; }
+  .ni-comment-form label { font-size: 13px; }
+  .ni-comment-form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+  .ni-comment-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+</style>
