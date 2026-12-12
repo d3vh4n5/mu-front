@@ -1,0 +1,12 @@
+/* Contenido de una noticia: lo usan la página de la noticia y el editor del admin,
+   para que lo que se ve al escribir sea lo que se publica. */
+.news-content { line-height: 1.6; }
+.news-content blockquote {
+  margin: 10px 0; padding: 6px 12px; border-left: 3px solid var(--color-danger); background: var(--bg-transparent);
+}
+.news-content pre { overflow-x: auto; padding: 10px; background: rgba(0, 0, 0, 0.4); border-radius: 4px; }
+.news-content table { border-collapse: collapse; width: 100%; }
+.news-content th, .news-content td {
+  border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); padding: 6px 8px; text-align: left;
+}
+.news-content img { max-width: 100%; height: auto; border-radius: 6px; }

@@ -81,3 +81,14 @@ test('imagen subida queda como ![](/news-images/...)', async () => {
   assert.equal(editor.pendingUploads(), 0);
   editor.destroy();
 });
+
+test('setMarkdown vuelve al editor visual si estaba en Ver Markdown', () => {
+  const { editor, toolbar, element, textarea } = createTestEditor();
+  editor.setMarkdown('Noticia A');
+  (toolbar.querySelector('[aria-label="Ver Markdown"]') as HTMLButtonElement).click();
+  editor.setMarkdown('Noticia B');
+  assert.equal(element.hidden, false);
+  assert.equal(textarea.hidden, true);
+  assert.match(editor.getMarkdown(), /Noticia B/);
+  editor.destroy();
+});

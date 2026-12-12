@@ -4,6 +4,7 @@ import AdminLayout from '../layouts/AdminLayout.astro';
 import logoImg from '../assets/img/logo-campana.png';
 import { config } from '../constants/config';
 import '../assets/styles/ticket-chat.css';
+import '../assets/styles/news-content.css';
 
 /** Íconos de trazo (24x24) para la navegación lateral. */
 const ICONS: Record<string, string> = {
@@ -511,12 +512,23 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           <label>Resumen <small>(opcional, para listados; si queda vacío se usa el inicio del contenido)</small>
             <textarea name="summary" rows="2" maxlength="300"></textarea>
           </label>
-          <label>Contenido <small>(Markdown: **negrita**, *cursiva*, - listas, ## subtítulo, [texto](https://link))</small>
-            <textarea name="content" rows="10" required maxlength="20000"></textarea>
-          </label>
-          <label>Imagen <small>(opcional, URL https de una imagen ya publicada)</small>
-            <input name="imageUrl" type="url" maxlength="500" placeholder="https://..." autocomplete="off">
-          </label>
+          <div class="news-field">
+            <span class="news-field-label">Contenido <small>(podés pegar o arrastrar imágenes)</small></span>
+            <div class="news-editor">
+              <div id="newsToolbar" class="news-editor-toolbar" role="toolbar" aria-label="Formato"></div>
+              <div id="newsEditor" class="news-content news-editor-body"></div>
+              <textarea name="content" rows="14" required maxlength="20000" hidden aria-label="Contenido en Markdown"></textarea>
+            </div>
+          </div>
+          <div class="news-field">
+            <span class="news-field-label">Imagen de portada <small>(opcional: subila o pegá una URL https)</small></span>
+            <div class="news-image-row">
+              <input name="imageUrl" type="text" maxlength="500" placeholder="https://... o subí una imagen" autocomplete="off" aria-label="URL de la imagen de portada">
+              <button type="button" class="btn btn-ghost" id="newsImageUpload">Subir imagen</button>
+              <input type="file" id="newsImageFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+            </div>
+            <img id="newsImagePreview" class="news-image-preview" alt="Vista previa de la portada" hidden referrerpolicy="no-referrer">
+          </div>
           <div class="news-form-row checks">
             <label class="check"><input name="published" type="checkbox"> Publicada</label>
             <label class="check"><input name="pinned" type="checkbox"> Fijada arriba</label>
@@ -1010,6 +1022,29 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   .news-form .check { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
   .news-form .error { margin: 0; color: var(--color-error); font-size: 12px; }
   .news-form .error:empty { display: none; }
+  .news-field { display: grid; gap: 4px; }
+  .news-field-label { font-size: 11px; font-weight: 700; }
+  .news-editor {
+    border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent); background: #120c1c;
+  }
+  .news-editor-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
+  }
+  .news-editor-toolbar .news-editor-btn { min-width: 30px; font-weight: 700; }
+  .news-editor-toolbar .news-editor-btn[aria-pressed="true"] {
+    border-color: var(--color-primary-soft) !important; background: color-mix(in srgb, var(--color-primary) 45%, transparent) !important;
+  }
+  .news-editor-toolbar .news-editor-btn:disabled { opacity: 0.4; cursor: default; }
+  .news-editor-toolbar .news-editor-status { margin-left: auto; font-size: 12px; opacity: 0.8; }
+  .news-editor-toolbar .news-editor-status:empty + .news-editor-md { margin-left: auto; }
+  .news-editor-body { padding: 10px 12px; font-size: 14px; }
+  .news-editor-body .ProseMirror { min-height: 220px; outline: none; }
+  .news-editor-body .ProseMirror > :first-child { margin-top: 0; }
+  .news-editor textarea { width: 100%; box-sizing: border-box; border: 0 !important; border-radius: 0 0 4px 4px; font-family: monospace !important; }
+  .news-image-row { display: flex; gap: 8px; }
+  .news-image-row input { flex: 1; min-width: 0; }
+  .news-image-preview { max-width: 240px; max-height: 140px; object-fit: cover; border-radius: 4px; margin-top: 4px; }
   .st-published { color: var(--color-succes); }
   .st-scheduled { color: var(--color-danger); }
   .st-draft { color: color-mix(in srgb, var(--fg) 70%, transparent); }
@@ -1147,6 +1182,8 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
 
 <script>
   import { getSession, isAdmin } from '../lib/client/session';
+  import { createNewsEditor, type NewsEditor } from '../lib/client/news-editor';
+  import { uploadNewsImage } from '../lib/client/news-image-upload';
   import { loadServerClock } from '../lib/client/server-clock';
   import {
     STATUS_LABELS as PAY_STATUS_LABELS,
@@ -2641,12 +2678,14 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     (f.category as unknown as HTMLSelectElement).value = news?.category ?? 'novedad';
     f.publishedAt.value = toLocalInput(news?.publishedAt ?? null);
     (f.summary as unknown as HTMLTextAreaElement).value = news?.summary ?? '';
-    (f.content as unknown as HTMLTextAreaElement).value = news?.content ?? '';
     f.imageUrl.value = news?.imageUrl ?? '';
+    updateCoverPreview();
     f.published.checked = news?.published ?? true;
     f.pinned.checked = news?.pinned ?? false;
     $('newsFormError')!.textContent = '';
     newsForm.hidden = false;
+    // Después de mostrar el formulario: el editor necesita estar visible
+    getNewsEditor().setMarkdown(news?.content ?? '');
     f.title.focus();
     newsForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -2655,6 +2694,64 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     if (newsForm) newsForm.hidden = true;
     editingNewsId = null;
   }
+
+  // ------------------------------------------- editor visual y portada
+  let newsEditor: NewsEditor | null = null;
+  let coverUploading = false;
+
+  /** Guardar queda deshabilitado mientras sube alguna imagen. */
+  function refreshNewsSave() {
+    const save = $('newsSave') as HTMLButtonElement;
+    save.disabled = coverUploading || (newsEditor?.pendingUploads() ?? 0) > 0;
+  }
+
+  function getNewsEditor(): NewsEditor {
+    newsEditor ??= createNewsEditor({
+      element: $('newsEditor')!,
+      toolbar: $('newsToolbar')!,
+      textarea: newsForm!.elements.namedItem('content') as HTMLTextAreaElement,
+      onError: (message) => { $('newsFormError')!.textContent = message; },
+      onUploadsChange: () => refreshNewsSave(),
+    });
+    return newsEditor;
+  }
+
+  function updateCoverPreview() {
+    const input = newsForm?.elements.namedItem('imageUrl') as HTMLInputElement | null;
+    const preview = $('newsImagePreview') as HTMLImageElement;
+    const url = input?.value.trim() ?? '';
+    const ok = url.startsWith('/news-images/') || /^https?:\/\//i.test(url);
+    preview.hidden = !ok;
+    if (ok) preview.src = url; else preview.removeAttribute('src');
+  }
+
+  (newsForm?.elements.namedItem('imageUrl') as HTMLInputElement | null)?.addEventListener('input', updateCoverPreview);
+  $('newsImagePreview')?.addEventListener('error', () => { ($('newsImagePreview') as HTMLImageElement).hidden = true; });
+  $('newsImageUpload')?.addEventListener('click', () => ($('newsImageFile') as HTMLInputElement).click());
+  $('newsImageFile')?.addEventListener('change', async () => {
+    const fileInput = $('newsImageFile') as HTMLInputElement;
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+    const button = $('newsImageUpload') as HTMLButtonElement;
+    const errorBox = $('newsFormError')!;
+    coverUploading = true;
+    refreshNewsSave();
+    button.disabled = true;
+    button.textContent = 'Subiendo…';
+    errorBox.textContent = '';
+    try {
+      (newsForm!.elements.namedItem('imageUrl') as HTMLInputElement).value = await uploadNewsImage(file);
+      updateCoverPreview();
+    } catch (error) {
+      errorBox.textContent = error instanceof Error ? error.message : 'No se pudo subir la imagen';
+    } finally {
+      coverUploading = false;
+      refreshNewsSave();
+      button.disabled = false;
+      button.textContent = 'Subir imagen';
+    }
+  });
 
   $('newNews')?.addEventListener('click', () => openNewsForm(null));
   $('newsCancel')?.addEventListener('click', closeNewsForm);
@@ -2694,7 +2791,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     } catch (error) {
       errorBox.textContent = error instanceof Error ? error.message : 'No se pudo guardar';
     } finally {
-      save.disabled = false;
+      refreshNewsSave();
     }
   });
 

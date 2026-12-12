@@ -134,7 +134,7 @@ export function createNewsEditor(opts: Options): NewsEditor {
   const elements = buttons.map((b) => {
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = 'adm-small news-editor-btn';
+    el.className = 'btn btn-ghost adm-small news-editor-btn';
     el.textContent = b.text;
     el.setAttribute('aria-label', b.label);
     el.title = b.label;
@@ -163,6 +163,10 @@ export function createNewsEditor(opts: Options): NewsEditor {
   }
 
   function setMarkdown(md: string) {
+    // Siempre vuelve al editor visual (al abrir otra noticia, o al salir de "Ver Markdown")
+    markdownMode = false;
+    opts.textarea.hidden = true;
+    opts.element.hidden = false;
     editor.commands.setContent(md, { emitUpdate: false });
     // Estado nuevo con el mismo documento: Deshacer no vuelve a la noticia anterior
     editor.view.updateState(EditorState.create({ doc: editor.state.doc, plugins: editor.state.plugins }));
@@ -184,9 +188,6 @@ export function createNewsEditor(opts: Options): NewsEditor {
 
   function toggleMarkdown() {
     if (markdownMode) {
-      markdownMode = false;
-      opts.textarea.hidden = true;
-      opts.element.hidden = false;
       setMarkdown(opts.textarea.value);
     } else {
       syncTextarea();
