@@ -1,7 +1,6 @@
-import { marked } from 'marked';
-import sanitizeHtml from 'sanitize-html';
 import { apiKey, apiUrl } from '../../pages/api/config/config';
 import type { NewsPage, PublicNews } from '../news';
+export { renderNewsMarkdown } from './news-markdown.ts';
 
 /** Si la API no responde a tiempo, la página se muestra igual (sin noticias). */
 const TIMEOUT_MS = 4000;
@@ -27,26 +26,4 @@ export function fetchNewsPage(page = 1, limit = 10) {
 
 export function fetchNews(id: number) {
   return getJson<PublicNews>(`/news/${id}`);
-}
-
-/**
- * Markdown -> HTML seguro. El contenido lo escribe un admin, pero igual se
- * filtra: solo formato básico, links http(s) y nada de scripts, estilos ni iframes.
- */
-export function renderNewsMarkdown(markdown: string): string {
-  const html = marked.parse(markdown, { async: false, gfm: true, breaks: true });
-  return sanitizeHtml(html, {
-    allowedTags: [
-      'p', 'br', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote',
-      'code', 'pre', 'h2', 'h3', 'h4', 'a', 'hr', 'table', 'thead', 'tbody',
-      'tr', 'th', 'td',
-    ],
-    allowedAttributes: { a: ['href', 'target', 'rel'] },
-    allowedSchemes: ['http', 'https', 'mailto'],
-    transformTags: {
-      // El título de la página ya es el h1: los "#" del contenido bajan un nivel
-      h1: 'h2',
-      a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer nofollow' }),
-    },
-  });
 }

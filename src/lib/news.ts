@@ -37,3 +37,13 @@ export const formatNewsDate = (iso: string) =>
     year: 'numeric',
     timeZone: 'America/Argentina/Buenos_Aires',
   });
+
+/** Nombre de una imagen subida: <uuid v4>.<ext> (mismo formato que la API). */
+export const NEWS_IMAGE_NAME =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(png|jpg|gif|webp)$/;
+
+const NEWS_IMAGE_PREFIX = '/news-images/';
+
+/** true solo para imágenes subidas al servidor: /news-images/<uuid>.<ext>. */
+export const isNewsImageSrc = (src: string) =>
+  src.startsWith(NEWS_IMAGE_PREFIX) && NEWS_IMAGE_NAME.test(src.slice(NEWS_IMAGE_PREFIX.length));
