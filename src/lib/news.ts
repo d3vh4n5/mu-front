@@ -1,11 +1,12 @@
 /** Tipos y etiquetas de noticias (servidor y navegador). */
 
-export type NewsCategory = 'novedad' | 'evento' | 'mantenimiento';
+export type NewsCategory = 'novedad' | 'evento' | 'mantenimiento' | 'votacion';
 
 export const NEWS_CATEGORIES: { value: NewsCategory; label: string }[] = [
   { value: 'novedad', label: 'Novedad' },
   { value: 'evento', label: 'Evento' },
   { value: 'mantenimiento', label: 'Mantenimiento' },
+  { value: 'votacion', label: 'Votación' },
 ];
 
 export const categoryLabel = (category: string) =>
@@ -20,6 +21,8 @@ export type PublicNews = {
   imageUrl: string | null;
   pinned: boolean;
   publishedAt: string;
+  allowReactions: boolean;
+  allowComments: boolean;
 };
 
 export type NewsPage = {
