@@ -33,7 +33,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   { group: 'Análisis', items: [
     { id: 'stats', label: 'Estadísticas', title: 'Estadísticas del servidor', desc: 'Cuentas, personajes y conectados a lo largo del tiempo.' },
     { id: 'web', label: 'Tráfico web', title: 'Tráfico web', desc: 'Visitas, páginas, clicks y descargas del sitio.' },
-    { id: 'audit', label: 'Auditoría', title: 'Auditoría', desc: 'Últimas acciones de los administradores.' },
+    { id: 'audit', label: 'Auditoría', title: 'Auditoría', desc: 'Últimas acciones de los administradores en la web y comandos de GM en el juego.' },
   ] },
   { group: 'Juego', items: [
     { id: 'gm', label: 'Herramientas GM', title: 'Herramientas GM', desc: 'Armador de comandos, items y zen con los datos del servidor.' },
@@ -472,7 +472,26 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           <h2>Últimas acciones</h2>
           <button type="button" class="link-button" id="refreshAudit">Actualizar</button>
         </div>
+        <form id="auditFilters" class="vip-toolbar pay-filters">
+          <label class="sr-only" for="auditWho">Cuenta o personaje</label>
+          <input id="auditWho" name="who" type="search" maxlength="10" placeholder="Cuenta o personaje exacto..." autocomplete="off" spellcheck="false" title="Busca al admin que actuó, al objetivo y al personaje del GM en los comandos del juego">
+          <label class="sr-only" for="auditSource">Origen</label>
+          <select id="auditSource" name="source">
+            <option value="">Web y juego</option>
+            <option value="web">Solo web</option>
+            <option value="game">Solo comandos en el juego</option>
+          </select>
+          <label class="pay-date">Desde <input id="auditFrom" name="from" type="date"></label>
+          <label class="pay-date">Hasta <input id="auditTo" name="to" type="date"></label>
+          <button type="submit" class="btn adm-small">Filtrar</button>
+          <button type="button" class="btn btn-ghost adm-small" id="auditClear">Limpiar</button>
+        </form>
         <div id="auditList"></div>
+        <div class="pay-pager">
+          <button type="button" class="btn btn-ghost adm-small" id="auditPrev" disabled>Anterior</button>
+          <span id="auditPageInfo" class="muted"></span>
+          <button type="button" class="btn btn-ghost adm-small" id="auditNext" disabled>Siguiente</button>
+        </div>
       </section>
 
       <section data-panel="updates" class="panel" hidden>
@@ -1234,6 +1253,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   type AuditEntry = {
     Id: number; CreatedAt: string; AdminUser: string; Action: string;
     TargetType: string; Target: string; Reason: string | null; Ip: string | null;
+    Details?: string | null;
   };
   type SearchResult = {
     accounts: { username: string; name: string; email: string; status: AccountStatus; emailVerified: boolean; accountLevel: number }[];
@@ -1323,9 +1343,47 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     'play.mode': 'Acceso al cliente 3D cambiado',
     'play.enable': 'Cliente 3D habilitado',
     'play.disable': 'Cliente 3D quitado',
+    // Comandos de GM leídos del LOG\COMMAND_LOG del GameServer
+    'game.move': '/move a un jugador',
+    'game.post': '/gmpost',
+    'game.track': '/track (ir a un jugador)',
+    'game.trace': '/trace (traer a un jugador)',
+    'game.disconnect': '/dc (desconectar)',
+    'game.fireworks': '/fireworks',
+    'game.make': '/make (crear item)',
+    'game.drop': '/drop (tirar item)',
+    'game.skin': '/skin',
+    'game.set_money': '/setmoney',
+    'game.edit': '/edit (editar pj)',
+    'game.set_pk': '/setpk',
+    'game.set_vip': '/setvip',
+    'game.move_all': '/moveall',
+    'game.move_guild': '/moveguild',
+    'game.make_mob': '/mob (crear monstruos)',
+    'game.make_set': '/makeset (crear set)',
+    'game.ban_account': 'Ban de cuenta en el juego',
+    'game.ban_character': 'Ban de pj en el juego',
+    'game.ban_chat': 'Ban de chat en el juego',
+    'game.unban_account': 'Desban de cuenta en el juego',
+    'game.unban_character': 'Desban de pj en el juego',
+    'game.unban_chat': 'Desban de chat en el juego',
+    'game.bc_start': 'Blood Castle forzado',
+    'game.ds_start': 'Devil Square forzado',
+    'game.cc_start': 'Chaos Castle forzado',
+    'game.set_buff': '/setbuff',
   };
   const TARGET_LABEL: Record<string, string> = {
-    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago', ticket: 'ticket', play: 'cliente 3D',
+    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago', ticket: 'ticket', play: 'cliente 3D', game: 'juego',
+  };
+  /** Comandos del juego: servidor y personaje del GM, guardados en Details. */
+  const gameInfo = (e: AuditEntry) => {
+    if (!e.Action.startsWith('game.') || !e.Details) return null;
+    try {
+      const d = JSON.parse(e.Details) as { server?: string; character?: string };
+      return { server: d.server ?? '', character: d.character ?? '' };
+    } catch {
+      return null;
+    }
   };
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -1380,7 +1438,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     vip: () => loadVips(),
     payments: () => { if (!payLoaded) loadAdminPayments(); },
     online: () => loadOnline(),
-    audit: () => loadAudit(),
+    audit: () => loadAudit(auditOffset),
     updates: () => loadUpdates(),
     news: () => loadNews(),
     benefits: () => loadBenefits(),
@@ -1682,16 +1740,16 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     return `
       <div class="table-scroll">
         <table class="adm-table">
-          <thead><tr><th>Fecha</th><th>Admin</th><th>Acción</th>${showTarget ? '<th>Objetivo</th>' : ''}<th>Motivo</th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Admin</th><th>Acción</th>${showTarget ? '<th>Objetivo</th>' : ''}<th>Motivo / detalle</th></tr></thead>
           <tbody>
-            ${entries.map((e) => `
+            ${entries.map((e) => { const game = gameInfo(e); return `
               <tr ${showTarget && e.TargetType === 'account' ? `class="clickable" data-open-account="${esc(e.Target)}"` : ''}>
                 <td>${esc(fmtDate(e.CreatedAt))}</td>
-                <td>${esc(e.AdminUser)}</td>
+                <td>${esc(e.AdminUser)}${game ? ` <span class="muted">(${esc(game.character)} · ${esc(game.server)})</span>` : ''}</td>
                 <td>${esc(ACTION_LABEL[e.Action] ?? e.Action)}</td>
                 ${showTarget ? `<td>${esc(e.Target)} <span class="muted">(${esc(TARGET_LABEL[e.TargetType] ?? e.TargetType)})</span></td>` : ''}
                 <td class="wrap">${esc(e.Reason ?? '-')}</td>
-              </tr>`).join('')}
+              </tr>`; }).join('')}
           </tbody>
         </table>
       </div>`;
@@ -2393,12 +2451,39 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     }
   }
 
-  async function loadAudit() {
+  const AUDIT_PAGE = 50;
+  let auditOffset = 0;
+
+  /** Filtros del formulario → query de /audit. Las fechas son días locales del navegador. */
+  function auditQuery(offset: number) {
+    const value = (id: string) => (($(id) as HTMLInputElement | null)?.value ?? '').trim();
+    const params = new URLSearchParams({ limit: String(AUDIT_PAGE), offset: String(offset) });
+    if (value('auditWho')) params.set('who', value('auditWho'));
+    if (value('auditSource')) params.set('source', value('auditSource'));
+    const from = value('auditFrom');
+    const to = value('auditTo');
+    if (from) params.set('from', new Date(`${from}T00:00:00`).toISOString());
+    // "Hasta" incluye ese día entero: se manda el comienzo del día siguiente
+    if (to) {
+      const end = new Date(`${to}T00:00:00`);
+      end.setDate(end.getDate() + 1);
+      params.set('to', end.toISOString());
+    }
+    return params.toString();
+  }
+
+  async function loadAudit(offset = 0) {
     const list = $('auditList');
     if (!list) return;
     list.innerHTML = '<p class="result-empty">Cargando...</p>';
     try {
-      list.innerHTML = renderAudit(await api<AuditEntry[]>('audit?limit=100'));
+      const data = await api<{ items: AuditEntry[]; total: number }>(`audit?${auditQuery(offset)}`);
+      auditOffset = offset;
+      list.innerHTML = renderAudit(data.items);
+      const end = Math.min(offset + data.items.length, data.total);
+      $('auditPageInfo')!.textContent = data.total ? `${offset + 1}-${end} de ${fmtNum(data.total)}` : '';
+      ($('auditPrev') as HTMLButtonElement).disabled = offset === 0;
+      ($('auditNext') as HTMLButtonElement).disabled = end >= data.total;
     } catch (error) {
       list.innerHTML = '';
       setFlash(error instanceof Error ? error.message : 'Error', 'error');
@@ -2498,7 +2583,18 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       setFlash(error instanceof Error ? error.message : 'Error', 'error');
     }
   });
-  $('refreshAudit')?.addEventListener('click', loadAudit);
+  $('refreshAudit')?.addEventListener('click', () => loadAudit(auditOffset));
+  $('auditFilters')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    loadAudit(0);
+  });
+  $('auditSource')?.addEventListener('change', () => loadAudit(0));
+  $('auditClear')?.addEventListener('click', () => {
+    ($('auditFilters') as HTMLFormElement | null)?.reset();
+    loadAudit(0);
+  });
+  $('auditPrev')?.addEventListener('click', () => loadAudit(Math.max(0, auditOffset - AUDIT_PAGE)));
+  $('auditNext')?.addEventListener('click', () => loadAudit(auditOffset + AUDIT_PAGE));
 
   // --------------------------------------------------------------- updates
   const fmtSize = (bytes: number) => {
