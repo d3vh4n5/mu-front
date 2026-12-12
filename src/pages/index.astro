@@ -28,7 +28,7 @@ const latestNews = (await fetchNewsPage(1, 3))?.items ?? [];
 
 			{latestNews.length > 0 && (
 				<>
-					<NewsList items={latestNews} showImages={false} />
+					<NewsList items={latestNews} thumb="small" />
 					<p class="news-more"><a href="/news">Ver todas las noticias →</a></p>
 				</>
 			)}
