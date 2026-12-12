@@ -522,12 +522,33 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
                 <option value="novedad">Novedad</option>
                 <option value="evento">Evento</option>
                 <option value="mantenimiento">Mantenimiento</option>
+                <option value="votacion">Votación</option>
               </select>
             </label>
             <label>Fecha de publicación <small>(vacía = al publicar)</small>
               <input name="publishedAt" type="datetime-local">
             </label>
           </div>
+          <fieldset id="newsPollFields" class="news-poll-fields" hidden>
+            <legend>Votación <small>(el contenido de la noticia es la introducción)</small></legend>
+            <p id="newsPollLocked" class="muted" hidden>Ya tiene votos: las opciones y la categoría no se pueden cambiar.</p>
+            <div id="newsPollOptions" class="news-poll-options"></div>
+            <button type="button" class="btn btn-ghost" id="newsPollAdd">+ Opción</button>
+            <div class="news-form-row">
+              <label>Cierra el <small>(vacío = hasta cerrarla a mano)</small>
+                <input name="pollClosesAt" type="datetime-local">
+              </label>
+              <label>Cuenta creada al menos N días antes de publicar
+                <input name="pollMinAccountAgeDays" type="number" min="0" max="365" placeholder="7">
+              </label>
+              <label>Resets mínimos <small>(algún personaje; un master reset cuenta)</small>
+                <input name="pollMinResets" type="number" min="0" max="9999" placeholder="0">
+              </label>
+              <label>Horas jugadas mínimas
+                <input name="pollMinOnlineHours" type="number" min="0" max="100000" placeholder="0">
+              </label>
+            </div>
+          </fieldset>
           <label>Resumen <small>(opcional, para listados; si queda vacío se usa el inicio del contenido)</small>
             <textarea name="summary" rows="2" maxlength="300"></textarea>
           </label>
@@ -551,6 +572,8 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           <div class="news-form-row checks">
             <label class="check"><input name="published" type="checkbox"> Publicada</label>
             <label class="check"><input name="pinned" type="checkbox"> Fijada arriba</label>
+            <label class="check"><input name="allowReactions" type="checkbox"> Permitir reacciones</label>
+            <label class="check"><input name="allowComments" type="checkbox"> Permitir comentarios</label>
           </div>
           <p id="newsFormError" class="error"></p>
           <div class="dialog-actions">
@@ -559,6 +582,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           </div>
         </form>
 
+        <div id="newsPollPanel" class="detail poll-panel" hidden></div>
         <div id="newsList"></div>
       </section>
 
@@ -1037,7 +1061,26 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   }
   .news-form textarea { resize: vertical; }
   .news-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-  .news-form-row.checks { display: flex; gap: 18px; }
+  .news-form-row.checks { display: flex; flex-wrap: wrap; gap: 18px; }
+  .news-poll-fields { display: grid; gap: 8px; border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); border-radius: 6px; padding: 10px 12px; margin: 0; }
+  .news-poll-fields legend { font-size: 12px; font-weight: 700; padding: 0 4px; }
+  .news-poll-fields .btn { justify-self: start; }
+  .news-poll-options { display: grid; gap: 6px; }
+  .news-poll-option { display: flex; gap: 6px; align-items: center; }
+  .news-poll-option input { flex: 1; }
+  .poll-panel { display: grid; gap: 10px; margin: 0 0 14px; }
+  .poll-panel-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .poll-panel-head h3 { margin: 0; padding: 0; background: none; text-align: left; color: var(--fg); font-size: 16px; }
+  .poll-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .poll-bars li { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13px; }
+  .poll-track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--bg-transparent); overflow: hidden; }
+  .poll-bar { display: block; height: 100%; background: var(--color-primary-soft); }
+  .poll-suspicious { font-size: 13px; color: var(--color-danger); }
+  .poll-suspicious ul { margin: 4px 0 0; padding-left: 18px; }
+  .poll-panel tr.suspicious td { color: var(--color-danger); }
+  .poll-panel tr.annulled td { opacity: 0.55; text-decoration: line-through; }
+  .poll-panel tr.annulled td:last-child { text-decoration: none; opacity: 1; }
+  .poll-panel .error { margin: 0; color: var(--color-error); font-size: 12px; }
   .news-form .check { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
   .news-form .error { margin: 0; color: var(--color-error); font-size: 12px; }
   .news-form .error:empty { display: none; }
@@ -1203,6 +1246,8 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   import { getSession, isAdmin } from '../lib/client/session';
   import { createNewsEditor, type NewsEditor } from '../lib/client/news-editor';
   import { uploadNewsImage } from '../lib/client/news-image-upload';
+  import { POLL_DEFAULTS, pollFromInputs } from '../lib/client/news-poll-form';
+  import { mountPollPanel } from '../lib/client/admin-news-poll';
   import { loadServerClock } from '../lib/client/server-clock';
   import {
     STATUS_LABELS as PAY_STATUS_LABELS,
@@ -2710,8 +2755,13 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     id: number; title: string; summary: string | null; content: string; category: string;
     imageUrl: string | null; published: boolean; pinned: boolean; publishedAt: string | null;
     visible: boolean; createdAt: string; createdBy: string; updatedAt: string; updatedBy: string | null;
+    allowReactions: boolean; allowComments: boolean;
+    poll: null | {
+      options: { id: number; label: string }[]; closesAt: string | null;
+      minAccountAgeDays: number; minResets: number; minOnlineHours: number; votes: number; locked: boolean;
+    };
   };
-  const NEWS_CATEGORY_LABEL: Record<string, string> = { novedad: 'Novedad', evento: 'Evento', mantenimiento: 'Mantenimiento' };
+  const NEWS_CATEGORY_LABEL: Record<string, string> = { novedad: 'Novedad', evento: 'Evento', mantenimiento: 'Mantenimiento', votacion: 'Votación' };
   const newsForm = $('newsForm') as HTMLFormElement | null;
   let newsItems: AdminNews[] = [];
   let editingNewsId: number | null = null;
@@ -2751,6 +2801,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
                   <td>
                     <div class="row-actions">
                       ${n.visible ? `<a class="btn btn-ghost" href="/news/${n.id}" target="_blank" rel="noopener">Ver</a>` : ''}
+                      ${n.poll ? `<button type="button" class="btn btn-ghost" data-news-act="votes">Ver votos (${n.poll.votes})</button>` : ''}
                       <button type="button" class="btn btn-ghost" data-news-act="edit">Editar</button>
                       <button type="button" class="btn btn-danger" data-news-act="delete">Borrar</button>
                     </div>
@@ -2779,6 +2830,18 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     updateCoverPreview();
     f.published.checked = news?.published ?? true;
     f.pinned.checked = news?.pinned ?? false;
+    f.allowReactions.checked = news?.allowReactions ?? false;
+    f.allowComments.checked = news?.allowComments ?? false;
+    const poll = news?.poll ?? null;
+    newsPollLocked = poll?.locked ?? false;
+    renderPollOptions(poll ? poll.options.map((o) => o.label) : ['', '']);
+    f.pollClosesAt.value = toLocalInput(poll?.closesAt ?? null);
+    f.pollMinAccountAgeDays.value = String(poll?.minAccountAgeDays ?? POLL_DEFAULTS.minAccountAgeDays);
+    f.pollMinResets.value = String(poll?.minResets ?? POLL_DEFAULTS.minResets);
+    f.pollMinOnlineHours.value = String(poll?.minOnlineHours ?? POLL_DEFAULTS.minOnlineHours);
+    (f.category as unknown as HTMLSelectElement).disabled = newsPollLocked;
+    ($('newsPollLocked') as HTMLElement).hidden = !newsPollLocked;
+    updatePollFields();
     $('newsFormError')!.textContent = '';
     newsForm.hidden = false;
     // Después de mostrar el formulario: el editor necesita estar visible
@@ -2786,6 +2849,51 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     f.title.focus();
     newsForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  // ------------------------------------------------------------ votación
+  let newsPollLocked = false;
+  const MAX_POLL_OPTIONS = 6;
+
+  function updatePollFields() {
+    const category = (newsForm?.elements.namedItem('category') as HTMLSelectElement | null)?.value;
+    ($('newsPollFields') as HTMLElement).hidden = category !== 'votacion';
+  }
+
+  function pollOptionValues() {
+    return [...document.querySelectorAll<HTMLInputElement>('#newsPollOptions input')].map((i) => i.value);
+  }
+
+  /** Entre 2 y 6 opciones; con votos quedan de solo lectura. */
+  function renderPollOptions(labels: string[]) {
+    const box = $('newsPollOptions')!;
+    box.replaceChildren(...labels.map((label, i) => {
+      const row = document.createElement('div');
+      row.className = 'news-poll-option';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 80;
+      input.value = label;
+      input.placeholder = `Opción ${i + 1}`;
+      input.setAttribute('aria-label', `Opción ${i + 1}`);
+      input.disabled = newsPollLocked;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn-ghost';
+      remove.textContent = 'Quitar';
+      remove.disabled = newsPollLocked || labels.length <= 2;
+      remove.addEventListener('click', () => {
+        const values = pollOptionValues();
+        values.splice(i, 1);
+        renderPollOptions(values);
+      });
+      row.append(input, remove);
+      return row;
+    }));
+    ($('newsPollAdd') as HTMLButtonElement).disabled = newsPollLocked || labels.length >= MAX_POLL_OPTIONS;
+  }
+
+  $('newsPollAdd')?.addEventListener('click', () => renderPollOptions([...pollOptionValues(), '']));
+  (newsForm?.elements.namedItem('category') as HTMLSelectElement | null)?.addEventListener('change', updatePollFields);
 
   function closeNewsForm() {
     if (newsForm) newsForm.hidden = true;
@@ -2870,9 +2978,21 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     if (title.length < 3) { errorBox.textContent = 'El título debe tener al menos 3 caracteres.'; return; }
     if (!content) { errorBox.textContent = 'Escribí el contenido de la noticia.'; return; }
 
+    const category = (f.category as unknown as HTMLSelectElement).value;
+    const poll = category === 'votacion'
+      ? pollFromInputs({
+          options: pollOptionValues(),
+          closesAt: f.pollClosesAt.value,
+          minAccountAgeDays: f.pollMinAccountAgeDays.value,
+          minResets: f.pollMinResets.value,
+          minOnlineHours: f.pollMinOnlineHours.value,
+        })
+      : undefined;
+    if (poll && poll.options.length < 2) { errorBox.textContent = 'La votación necesita al menos 2 opciones.'; return; }
+
     const body = {
       title,
-      category: (f.category as unknown as HTMLSelectElement).value,
+      category,
       summary: (f.summary as unknown as HTMLTextAreaElement).value.trim(),
       content,
       imageUrl: f.imageUrl.value.trim() || null,
@@ -2880,6 +3000,9 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       pinned: f.pinned.checked,
       // datetime-local está en hora local: se envía como ISO (UTC)
       publishedAt: f.publishedAt.value ? new Date(f.publishedAt.value).toISOString() : null,
+      allowReactions: f.allowReactions.checked,
+      allowComments: f.allowComments.checked,
+      ...(poll ? { poll } : {}),
     };
 
     const save = $('newsSave') as HTMLButtonElement;
@@ -2906,7 +3029,16 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     const news = newsItems.find((n) => n.id === id);
     if (!news) return;
 
-    if (button.dataset.newsAct === 'edit') {
+    if (button.dataset.newsAct === 'votes') {
+      void mountPollPanel($('newsPollPanel')!, id, {
+        api,
+        title: news.title,
+        confirm: (message, run) => askConfirm(
+          { title: 'Cerrar votación', message, reasonRequired: false, confirmLabel: 'Cerrar votación', danger: true, hideReason: true },
+          async () => { await run(); await loadNews(); },
+        ),
+      });
+    } else if (button.dataset.newsAct === 'edit') {
       openNewsForm(news);
     } else if (button.dataset.newsAct === 'delete') {
       askConfirm(

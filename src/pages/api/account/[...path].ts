@@ -6,9 +6,10 @@ export const runtime = 'nodejs';
 
 // Solo estas rutas se reenvían a la API (/api/v2/account/...)
 const ALLOWED: Record<string, RegExp[]> = {
-  GET: [/^$/, /^profile$/, /^tickets$/, /^tickets\/TCK-[A-Z0-9]{8}\/attachments\/\d{1,9}$/, /^payments$/, /^payments\/[0-9a-fA-F-]{36}$/],
+  GET: [/^$/, /^profile$/, /^news\/\d{1,9}\/interactions$/, /^tickets$/, /^tickets\/TCK-[A-Z0-9]{8}\/attachments\/\d{1,9}$/, /^payments$/, /^payments\/[0-9a-fA-F-]{36}$/],
   PATCH: [/^profile$/],
-  POST: [/^characters\/[^/]{1,10}\/(reset|add-points|pk-clear|unstuck)$/, /^payments\/checkout$/, /^password$/, /^email\/verify$/, /^tickets$/, /^tickets\/TCK-[A-Z0-9]{8}\/reply$/],
+  POST: [/^characters\/[^/]{1,10}\/(reset|add-points|pk-clear|unstuck)$/, /^payments\/checkout$/, /^password$/, /^email\/verify$/, /^tickets$/, /^tickets\/TCK-[A-Z0-9]{8}\/reply$/, /^news\/\d{1,9}\/(vote|reaction|comments)$/],
+  DELETE: [/^news\/\d{1,9}\/comments\/\d{1,9}$/],
 };
 
 const forward: APIRoute = async ({ params, request, cookies, clientAddress }) => {
@@ -19,8 +20,9 @@ const forward: APIRoute = async ({ params, request, cookies, clientAddress }) =>
     return json({ message: 'Ruta no permitida' }, 404);
   }
 
-  // Solo la lista de pagos acepta query (paginación)
-  const search = method === 'GET' && path === 'payments' ? new URL(request.url).search : '';
+  // Solo la lista de pagos y los comentarios de noticias aceptan query (paginación)
+  const paged = path === 'payments' || /^news\/\d{1,9}\/interactions$/.test(path);
+  const search = method === 'GET' && paged ? new URL(request.url).search : '';
 
   return proxyAuthenticated({
     path: `/account${path ? `/${encodePath(path)}` : ''}${search}`,
@@ -34,3 +36,4 @@ const forward: APIRoute = async ({ params, request, cookies, clientAddress }) =>
 export const GET = forward;
 export const POST = forward;
 export const PATCH = forward;
+export const DELETE = forward;
