@@ -15,8 +15,11 @@
     "@astrojs/vercel": "^9.0.4",
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-hard-break": "^3.35.2",
+    "@tiptap/extension-heading": "^3.35.2",
     "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-paragraph": "^3.35.2",
     "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extension-text": "^3.35.2",
     "@tiptap/pm": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "@types/canvas-confetti": "^1.9.0",
@@ -33,5 +36,8 @@
     "@happy-dom/global-registrator": "^21.0.4",
     "@types/sanitize-html": "^2.16.2",
     "happy-dom": "^21.0.4"
+  },
+  "overrides": {
+    "prosemirror-markdown": "~1.13.9"
   }
 }

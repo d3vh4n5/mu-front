@@ -2671,6 +2671,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
 
   function openNewsForm(news: AdminNews | null) {
     if (!newsForm) return;
+    newsFormGeneration++;
     editingNewsId = news?.id ?? null;
     $('newsFormTitle')!.textContent = news ? `Editar noticia #${news.id}` : 'Nueva noticia';
     const f = newsForm.elements as unknown as Record<string, HTMLInputElement>;
@@ -2692,12 +2693,16 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
 
   function closeNewsForm() {
     if (newsForm) newsForm.hidden = true;
+    newsFormGeneration++;
     editingNewsId = null;
   }
 
   // ------------------------------------------- editor visual y portada
   let newsEditor: NewsEditor | null = null;
   let coverUploading = false;
+  // Cambia al abrir o cerrar el formulario: una portada que termina de subir
+  // después no se pone en otra noticia
+  let newsFormGeneration = 0;
 
   /** Guardar queda deshabilitado mientras sube alguna imagen. */
   function refreshNewsSave() {
@@ -2740,11 +2745,14 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     button.disabled = true;
     button.textContent = 'Subiendo…';
     errorBox.textContent = '';
+    const started = newsFormGeneration;
     try {
-      (newsForm!.elements.namedItem('imageUrl') as HTMLInputElement).value = await uploadNewsImage(file);
+      const url = await uploadNewsImage(file);
+      if (started !== newsFormGeneration) return;
+      (newsForm!.elements.namedItem('imageUrl') as HTMLInputElement).value = url;
       updateCoverPreview();
     } catch (error) {
-      errorBox.textContent = error instanceof Error ? error.message : 'No se pudo subir la imagen';
+      if (started === newsFormGeneration) errorBox.textContent = error instanceof Error ? error.message : 'No se pudo subir la imagen';
     } finally {
       coverUploading = false;
       refreshNewsSave();

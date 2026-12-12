@@ -32,3 +32,8 @@ test('API caída: 502 con Cache-Control no-store', async () => {
   assert.equal(res.status, 502);
   assert.equal(res.headers.get('Cache-Control'), 'no-store');
 });
+
+test('ok: la CDN de Vercel también la cachea (CDN-Cache-Control)', async () => {
+  const res = await handleNewsImage(NAME, async () => ok());
+  assert.equal(res.headers.get('CDN-Cache-Control'), 'public, max-age=31536000, immutable');
+});

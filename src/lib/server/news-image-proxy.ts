@@ -25,6 +25,8 @@ export async function handleNewsImage(
       headers: {
         'Content-Type': response.headers.get('Content-Type') ?? 'application/octet-stream',
         'Cache-Control': 'public, max-age=31536000, immutable',
+        // Cache-Control solo lo guarda el navegador: la CDN de Vercel necesita este
+        'CDN-Cache-Control': 'public, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',
       },
     });
