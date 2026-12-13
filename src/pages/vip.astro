@@ -184,7 +184,7 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 													) : link ? (
 													<a class="btn btn-pay" href={link} target="_blank" rel="noopener noreferrer">Pagar por WhatsApp</a>
 												) : !username ? (
-													<a class="btn btn-pay" href="#login">Ingresá para comprar</a>
+													<a class="btn btn-pay" href="/login?next=%2Fvip">Ingresá para comprar</a>
 												) : (
 													<span class="btn btn-pay btn-pay-off" aria-disabled="true">Pagos no disponibles</span>
 												)}

@@ -55,7 +55,7 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
             </ul>
 
             <div class="nav-actions">
-                <a href="#login" class="btn nav-login js-login">Ingresar</a>
+                <a href="/login" class="btn nav-login js-login">Ingresar</a>
                 <button
                     type="button"
                     class="menu-toggle"
@@ -83,7 +83,7 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
             </button>
         </div>
 
-        <a href="#login" class="btn drawer-login js-login">Ingresar</a>
+        <a href="/login" class="btn drawer-login js-login">Ingresar</a>
 
         <ul class="drawer-links">
             {pages.map((page) => (
@@ -634,12 +634,13 @@ const isCurrent = (path: string) => path === '/' ? current === '/' : current ===
 
 <script>
     import { canPlay, getSession, isAdmin, logout } from '../lib/client/session';
+    import { loginHref } from '../lib/login-redirect';
 
     const loginLinks = document.querySelectorAll<HTMLAnchorElement>('.js-login');
 
-    // Páginas sin el widget de login: el acceso lleva al del inicio
-    if (!document.getElementById('login')) {
-        loginLinks.forEach((link) => link.setAttribute('href', '/#login'));
+    // Ingresar lleva a /login y, al terminar, vuelve a esta página
+    if (location.pathname !== '/login') {
+        loginLinks.forEach((link) => link.setAttribute('href', loginHref(location.pathname + location.search)));
     }
 
     getSession().then((session) => {

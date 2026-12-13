@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { fetchPlayAccess } from '../../lib/server/session';
+import { loginHref } from '../../lib/login-redirect';
 
 export const prerender = false;
 export const runtime = 'nodejs';
@@ -40,7 +41,7 @@ export const GET: APIRoute = async ({ cookies, redirect }) => {
     return new Response('No se pudo validar el acceso', { status: 502, headers });
   }
   if (!access.allowed) {
-    if (!access.authenticated) return redirect('/#login', 302);
+    if (!access.authenticated) return redirect(loginHref('/play'), 302);
     return new Response(DENIED, { status: 403, headers });
   }
 

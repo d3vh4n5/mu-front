@@ -6,6 +6,7 @@
  */
 import { REACTIONS, type NewsInteractions, type ReactionCode } from '../news-interactions.ts';
 import { nextReaction, percent, pollMode, visibleReactions } from './news-interactions-logic.ts';
+import { loginHref } from '../login-redirect.ts';
 
 type El = HTMLElement;
 
@@ -78,7 +79,7 @@ export function mountNewsInteractions(root: El, initial: NewsInteractions): void
   }
 
   function loginLink(text: string) {
-    return h('a', { class: 'ni-login', text, attrs: { href: '/#login' } });
+    return h('a', { class: 'ni-login', text, attrs: { href: loginHref(location.pathname + location.search) } });
   }
 
   function renderPoll(): El | null {
