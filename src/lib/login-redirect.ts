@@ -6,6 +6,8 @@ const DEFAULT_NEXT = '/account';
 
 export function safeNext(raw: string | null | undefined): string {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return DEFAULT_NEXT;
+  // El navegador borra tabs y saltos de línea antes de resolver: "/\t/evil.com" sería "//evil.com"
+  if (/[\x00-\x1f\x7f]/.test(raw)) return DEFAULT_NEXT;
   const path = raw.split(/[?#]/, 1)[0].replace(/\/+$/, '');
   if (path === '/login') return DEFAULT_NEXT;
   return raw;

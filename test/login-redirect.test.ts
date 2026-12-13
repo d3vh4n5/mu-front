@@ -19,6 +19,12 @@ test('safeNext: externas y protocol-relative caen en /account', () => {
   }
 });
 
+test('safeNext: caracteres de control (el navegador los borra) caen en /account', () => {
+  for (const bad of ['/\t/evil.com', '/\n/evil.com', '/\r/evil.com', '/\t\\evil.com', '/vip\u0000', '/vip\u007f']) {
+    assert.equal(safeNext(bad), '/account', JSON.stringify(bad));
+  }
+});
+
 test('safeNext: /login no es destino válido', () => {
   assert.equal(safeNext('/login'), '/account');
   assert.equal(safeNext('/login/'), '/account');
