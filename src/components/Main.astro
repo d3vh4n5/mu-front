@@ -2,12 +2,11 @@
 import EventBanners from "./EventBanners.astro";
 import RankTable from "./RankTable.astro";
 import OnlinePlayers from "./OnlinePlayers.astro";
-import LoginWidget from "./LoginWidget.astro";
 import PageHeading from "./PageHeading.astro";
 import { config } from "../constants/config";
 
 interface Props {
-	/** Columna derecha (jugadores online, login, ranking, eventos). Las páginas de
+	/** Columna derecha (jugadores online, ranking, eventos). Las páginas de
 	 * trabajo, como Mi cuenta, la ocultan para usar todo el ancho. */
 	sidebar?: boolean;
 }
@@ -27,7 +26,6 @@ const heading = config.pages.hero === 'completo' ? Astro.locals.pageHeading : un
 		<div class="right-container">
 
 			<OnlinePlayers/>
-			<LoginWidget />
 			<RankTable/>
 			<EventBanners />
 		</div>

@@ -10,6 +10,7 @@ export const GET: APIRoute = () => {
     'Disallow: /api/',
     'Disallow: /account',
     'Disallow: /admin',
+    'Disallow: /login',
     'Disallow: /forgot-password',
     'Disallow: /reset-password',
     '',

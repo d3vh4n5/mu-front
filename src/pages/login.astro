@@ -1,0 +1,26 @@
+---
+import Main from '../components/Main.astro';
+import Layout from '../layouts/Layout.astro';
+import LoginForm from '../components/LoginForm.astro';
+import { fetchSession } from '../lib/server/session';
+import { safeNext } from '../lib/login-redirect';
+
+export const prerender = false;
+
+const next = safeNext(Astro.url.searchParams.get('next'));
+
+// Con sesión activa no tiene sentido el formulario: directo al destino
+let session = null;
+try {
+  session = await fetchSession(Astro.cookies);
+} catch (error) {
+  console.error(error); // API caída: se muestra el formulario igual
+}
+if (session) return Astro.redirect(next, 302);
+---
+
+<Layout heading={{ eyebrow: "Tu cuenta", title: "Ingresar" }} title="Ingresar" description="Ingresá a tu cuenta de Mu Campana." noindex>
+  <Main sidebar={false}>
+    <LoginForm next={next} />
+  </Main>
+</Layout>

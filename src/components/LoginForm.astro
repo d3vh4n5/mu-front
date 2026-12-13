@@ -1,0 +1,170 @@
+---
+import Captcha from './Captcha.astro';
+
+interface Props {
+  /** Destino tras ingresar, ya validado con safeNext. */
+  next: string;
+}
+
+const { next } = Astro.props;
+---
+<section class="login-card" aria-labelledby="login-title">
+  <h2 id="login-title">Ingresar</h2>
+  <form id="loginForm" data-next={next}>
+    <label for="loginUsername">Usuario</label>
+    <input id="loginUsername" name="username" type="text" autocomplete="username" required autofocus>
+    <label for="loginPassword">Contraseña</label>
+    <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+    <Captcha />
+    <button type="submit" class="btn primary">Ingresar</button>
+    <a href="/forgot-password">¿Olvidaste tu contraseña?</a>
+    <p id="loginMessage" role="status" aria-live="polite"></p>
+    <div id="loginVerify" class="login-verify" hidden>
+      <button type="button" class="btn" id="loginResend">Reenviar correo de verificación</button>
+      <p id="loginResendMessage" role="status" aria-live="polite"></p>
+    </div>
+  </form>
+  <p class="register-link">¿No tenés cuenta? <a href="/register">Registrate</a></p>
+</section>
+
+<style>
+  .login-card {
+    width: 100%;
+    max-width: 380px;
+    margin: 24px auto;
+    box-sizing: border-box;
+    padding: 24px 22px;
+    border: 1px solid rgba(207, 178, 121, 0.28);
+    border-radius: 10px;
+    background:
+        radial-gradient(ellipse at top, rgba(120, 30, 10, 0.25), transparent 65%),
+        rgba(14, 6, 4, 0.55);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  }
+
+  h2 {
+    margin: 0 0 14px;
+    color: var(--color-danger);
+    font-size: 16px;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  label {
+    margin: 12px 0 5px;
+    font-size: 12px;
+  }
+
+  input {
+    padding: 9px 11px;
+    font-size: 14px;
+  }
+
+  .primary {
+    width: 100%;
+    margin-top: 14px;
+    padding: 8px 10px;
+    text-align: center;
+    box-sizing: border-box;
+  }
+
+  form > a,
+  .register-link {
+    display: block;
+    margin-top: 10px;
+    color: var(--fg);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .register-link {
+    margin: 16px 0 0;
+  }
+
+  #loginMessage {
+    min-height: 14px;
+    margin: 10px 0 0;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  [hidden] { display: none !important; }
+
+  .login-verify {
+    margin-top: 6px;
+  }
+
+  .login-verify .btn {
+    width: 100%;
+    font-size: 12px;
+  }
+
+  #loginResendMessage {
+    font-size: 11px;
+  }
+
+  #loginResendMessage:empty {
+    display: none;
+  }
+</style>
+
+<script>
+  import { CAPTCHA_PENDING, readCaptcha, resetCaptcha } from '../lib/client/captcha';
+  import { bindResendButton } from '../lib/client/verification';
+  import { safeNext } from '../lib/login-redirect';
+
+  const form = document.getElementById('loginForm') as HTMLFormElement | null;
+  const message = document.getElementById('loginMessage');
+  const verify = document.getElementById('loginVerify');
+  let pendingEmail = '';
+  bindResendButton(
+    document.getElementById('loginResend') as HTMLButtonElement,
+    document.getElementById('loginResendMessage')!,
+    () => pendingEmail,
+  );
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!message) return;
+    const formData = new FormData(form);
+    const captcha = readCaptcha(form);
+    if (captcha.enabled && !captcha.token) {
+      message.textContent = CAPTCHA_PENDING;
+      message.className = 'error';
+      return;
+    }
+    message.textContent = 'Ingresando...';
+    message.className = '';
+    if (verify) verify.hidden = true;
+
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          login: formData.get('username'),
+          password: formData.get('password'),
+          captchaToken: captcha.token,
+        }),
+      });
+      const result = await response.json();
+      if (result.code === 'EMAIL_NOT_VERIFIED') {
+        pendingEmail = result.email || '';
+        message.textContent = result.message;
+        message.className = 'error';
+        if (verify) verify.hidden = false;
+        resetCaptcha(form);
+        return;
+      }
+      if (!response.ok || !result.user) {
+        throw new Error(result.message || result.error || 'Usuario o contraseña incorrectos');
+      }
+      // La sesión queda en una cookie httpOnly puesta por /api/login
+      window.location.href = safeNext(form.dataset.next);
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : 'No se pudo conectar con la API';
+      message.className = 'error';
+      resetCaptcha(form);
+    }
+  });
+</script>
