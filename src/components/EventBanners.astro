@@ -16,77 +16,29 @@ const findImage = (slug: string) =>
     )?.[1].default;
 
 /**
- * Horarios tomados de mu-server-config/Data/Event/*.dat.
- * Si cambian en el servidor, actualizalos acá.
- * `duration` = EventTime en minutos (cuánto dura el evento una vez que arranca).
+ * Solo lo visual de cada evento. Los horarios, duraciones y tipos de invasión
+ * salen de Data/Event/*.dat del GameServer vía la API (/api/events): si el
+ * servidor cambia un horario, la web lo muestra sin tocar este archivo.
+ * `multi`: un renglón por tipo (invasiones), armado con lo que mande la API.
  */
-type Slot = { h: number; m: number; label?: string };
-
-// Los horarios son la hora de pared del GameServer. El desfase real de esa
-// máquina se pide a /api/server-time (GETDATE del SQL, mismo VPS); esta zona
-// solo se usa si esa consulta falla.
-const FALLBACK_TIME_ZONE = "America/Argentina/Buenos_Aires";
-
-const everyHours = (step: number, start: number, minute: number): Slot[] =>
-    Array.from({ length: 24 / step }, (_, i) => ({ h: start + i * step, m: minute }));
-
-const invasionHours = [0, 4, 8, 12, 16, 20];
-const invasions: Slot[] = invasionHours.flatMap((h) => [
-    { h, m: 5, label: "Skeleton King" },
-    { h, m: 15, label: "Red Dragon" },
-    { h, m: h === 8 ? 41 : 25, label: "Golden Dragon" },
-    { h, m: 50, label: "White Wizard" },
-]);
-
 const events = [
-    {
-        id: "bc",
-        slug: "blood-castle",
-        name: "Blood Castle",
-        tagline: "Contrarreloj en grupo",
-        duration: 15,
-        schedule: everyHours(2, 0, 0),
-    },
-    {
-        id: "ds",
-        slug: "devil-square",
-        name: "Devil Square",
-        tagline: "Oleadas de monstruos",
-        duration: 20,
-        schedule: everyHours(4, 0, 30),
-    },
-    {
-        id: "cc",
-        slug: "chaos-castle",
-        name: "Chaos Castle",
-        tagline: "El último en pie gana",
-        duration: 10,
-        schedule: everyHours(2, 1, 0),
-    },
-    {
-        id: "inv",
-        slug: "invasiones",
-        name: "Invasiones",
-        tagline: "Jefes que aparecen en el mundo",
-        duration: 10,
-        schedule: invasions,
-    },
+    { id: "bc", slug: "blood-castle", name: "Blood Castle", tagline: "Contrarreloj en grupo", multi: false },
+    { id: "ds", slug: "devil-square", name: "Devil Square", tagline: "Oleadas de monstruos", multi: false },
+    { id: "cc", slug: "chaos-castle", name: "Chaos Castle", tagline: "El último en pie gana", multi: false },
+    { id: "inv", slug: "invasiones", name: "Invasiones", tagline: "Jefes que aparecen en el mundo", multi: true },
 ].map((event) => ({
     ...event,
     href: `/help#evento-${event.slug}`,
     image: findImage(event.slug),
-    // Con varios tipos (invasiones), un contador por cada uno
-    labels: [...new Set(event.schedule.map((s: Slot) => s.label).filter(Boolean))] as string[],
 }));
 ---
 
-<nav class="event-banners" aria-label="Eventos del servidor" data-time-zone={FALLBACK_TIME_ZONE}>
+<nav class="event-banners" aria-label="Eventos del servidor">
     {events.map((event) => (
         <a
             href={event.href}
             class:list={["event-banner", `event-${event.id}`]}
-            data-schedule={JSON.stringify(event.schedule)}
-            data-duration={event.duration}
+            data-event-id={event.id}
         >
             {event.image && (
                 <Image
@@ -102,15 +54,18 @@ const events = [
                 <strong>{event.name}</strong>
                 <small>{event.tagline}</small>
             </span>
-            {event.labels.length > 1 ? (
-                <ul class="event-multi" data-next-list>
-                    {event.labels.map((label) => (
-                        <li data-label={label}>
-                            <span class="event-multi-name">{label}</span>
+            {event.multi ? (
+                <>
+                    <ul class="event-multi" data-next-list></ul>
+                    <span class="event-next" data-next>&nbsp;</span>
+                    {/* Renglón modelo: clonado conserva los estilos del componente */}
+                    <template data-row>
+                        <li>
+                            <span class="event-multi-name"></span>
                             <span class="event-multi-time" data-time>&nbsp;</span>
                         </li>
-                    ))}
-                </ul>
+                    </template>
+                </>
             ) : (
                 <span class="event-next" data-next>&nbsp;</span>
             )}
@@ -120,116 +75,101 @@ const events = [
 </nav>
 
 <script>
-    import { loadServerClock } from "../lib/client/server-clock";
+    import {
+        correctedNow,
+        eventState,
+        formatWait,
+        localClock,
+        type ApiEvent,
+        type EventsResponse,
+    } from "../lib/client/event-schedule";
 
-    type Slot = { h: number; m: number; label?: string };
-
+    const UNAVAILABLE = "Horarios no disponibles";
     const container = document.querySelector<HTMLElement>(".event-banners");
-    const timeZone = container?.dataset.timeZone || "America/Argentina/Buenos_Aires";
-    const pad = (n: number) => String(n).padStart(2, "0");
 
-    // Minutos que el GameServer está adelante de UTC (null hasta que llegue)
-    let serverOffset: number | null = null;
+    // null = todavía no llegó; "error" = la API no respondió
+    let data: EventsResponse | "error" | null = null;
+    let receivedAt = 0;
 
-    // Minutos transcurridos del día según el reloj del servidor
-    function serverMinutesNow(): number {
-        if (serverOffset !== null) {
-            const wall = new Date(Date.now() + serverOffset * 60_000);
-            return wall.getUTCHours() * 60 + wall.getUTCMinutes();
+    const now = () =>
+        data && data !== "error" ? correctedNow(data.serverTime, receivedAt, Date.now()) : Date.now();
+
+    const waitMinutes = (startMs: number, nowMs: number) => Math.ceil((startMs - nowMs) / 60_000);
+
+    // Texto y orden de un evento (los en curso primero, después el más cercano)
+    function describe(event: ApiEvent, nowMs: number) {
+        const { running, nextStartMs } = eventState(event.starts, event.durationMinutes, nowMs);
+        if (running) return { running, text: "¡En curso!", order: -1 };
+        if (nextStartMs === null) return { running, text: UNAVAILABLE, order: Infinity };
+        const wait = waitMinutes(nextStartMs, nowMs);
+        return { running, text: `${localClock(nextStartMs)} · ${formatWait(wait)}`, order: wait };
+    }
+
+    function updateMulti(banner: HTMLElement, list: HTMLElement, events: ApiEvent[], nowMs: number) {
+        const template = banner.querySelector<HTMLTemplateElement>("template[data-row]");
+        const single = banner.querySelector<HTMLElement>("[data-next]");
+        if (single) single.hidden = events.length > 0;
+        if (!events.length) {
+            list.replaceChildren();
+            if (single) single.textContent = UNAVAILABLE;
+            return;
         }
-        const parts = new Intl.DateTimeFormat("en-GB", {
-            timeZone,
-            hour: "2-digit",
-            minute: "2-digit",
-            hourCycle: "h23",
-        }).formatToParts(new Date());
-        const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-        return get("hour") * 60 + get("minute");
-    }
-
-    // Hora local de quien mira para algo que arranca en `wait` minutos
-    function localClock(wait: number): string {
-        const start = new Date((Math.floor(Date.now() / 60_000) + wait) * 60_000);
-        return `${pad(start.getHours())}:${pad(start.getMinutes())}`;
-    }
-
-    function formatWait(minutes: number): string {
-        if (minutes < 1) return "ahora";
-        const h = Math.floor(minutes / 60);
-        const m = minutes % 60;
-        //   = espacio que no corta línea (evita "en 1" / "h 37 min")
-        const text = !h ? `en ${m} min` : m ? `en ${h} h ${m} min` : `en ${h} h`;
-        return text.replace(/ /g, " ");
-    }
-
-    // Minutos que faltan para el próximo horario y si hay uno en curso
-    function status(schedule: Slot[], duration: number, now: number) {
-        const running = schedule.find((slot) => {
-            const elapsed = (now - (slot.h * 60 + slot.m) + 1440) % 1440;
-            return elapsed < duration;
-        });
-        const next = schedule
-            .map((slot) => ({ slot, wait: (slot.h * 60 + slot.m - now + 1440) % 1440 }))
-            .sort((a, b) => a.wait - b.wait)[0];
-        return { running, next };
-    }
-
-    // Un renglón por tipo, el que viene antes arriba (los en curso primero)
-    function updateList(banner: HTMLElement, list: HTMLElement, schedule: Slot[], duration: number, now: number) {
-        let anyLive = false;
-        const rows = [...list.querySelectorAll<HTMLElement>("li[data-label]")].map((li) => {
-            const { running, next } = status(
-                schedule.filter((slot) => slot.label === li.dataset.label),
-                duration,
-                now,
-            );
-            const time = li.querySelector<HTMLElement>("[data-time]");
-            li.classList.toggle("is-live", Boolean(running));
-            if (running) {
-                anyLive = true;
-                if (time) time.textContent = "¡En curso!";
-                return { li, order: -1 };
-            }
-            if (!next) return { li, order: Infinity };
-            if (time) time.textContent = `${localClock(next.wait)} · ${formatWait(next.wait)}`;
-            return { li, order: next.wait };
-        });
-        rows.sort((a, b) => a.order - b.order).forEach(({ li }) => list.appendChild(li));
-        banner.classList.toggle("is-live", anyLive);
+        const rows = events
+            .map((event) => ({ event, ...describe(event, nowMs) }))
+            .sort((a, b) => a.order - b.order)
+            .map(({ event, running, text }) => {
+                const li = template!.content.firstElementChild!.cloneNode(true) as HTMLElement;
+                li.querySelector(".event-multi-name")!.textContent = event.label ?? event.name;
+                li.querySelector("[data-time]")!.textContent = text;
+                li.classList.toggle("is-live", running);
+                return li;
+            });
+        list.replaceChildren(...rows);
+        banner.classList.toggle("is-live", rows.some((li) => li.classList.contains("is-live")));
     }
 
     function update() {
-        const now = serverMinutesNow();
+        if (data === null) return;
+        const nowMs = now();
+        const events = data === "error" ? [] : data.events;
         container?.querySelectorAll<HTMLElement>(".event-banner").forEach((banner) => {
-            const schedule: Slot[] = JSON.parse(banner.dataset.schedule || "[]");
-            const duration = Number(banner.dataset.duration || 0);
-            if (!schedule.length) return;
+            const own = events.filter((e) => e.id === banner.dataset.eventId);
             const list = banner.querySelector<HTMLElement>("[data-next-list]");
-            if (list) return updateList(banner, list, schedule, duration, now);
+            if (list) return updateMulti(banner, list, own, nowMs);
+
             const label = banner.querySelector<HTMLElement>("[data-next]");
             if (!label) return;
-
-            const { running, next } = status(schedule, duration, now);
-            if (running) {
-                label.textContent = `¡En curso!${running.label ? ` ${running.label}` : ""}`;
-                banner.classList.add("is-live");
+            const [event] = own;
+            if (!event) {
+                label.textContent = UNAVAILABLE;
+                banner.classList.remove("is-live");
                 return;
             }
-
-            // Próximo horario (puede ser al día siguiente)
-            const name = next.slot.label ? `${next.slot.label} · ` : "";
-            label.textContent = `Próximo: ${name}${localClock(next.wait)} · ${formatWait(next.wait)}`;
-            banner.classList.remove("is-live");
+            const { running, text } = describe(event, nowMs);
+            label.textContent = running ? text : `Próximo: ${text}`;
+            banner.classList.toggle("is-live", running);
         });
     }
 
-    update();
-    setInterval(update, 30_000);
-    loadServerClock().then((clock) => {
-        if (!clock) return;
-        serverOffset = clock.utcOffsetMinutes;
+    async function load() {
+        try {
+            const response = await fetch("/api/events", { cache: "no-store" });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const body = (await response.json()) as EventsResponse;
+            if (!Array.isArray(body.events) || typeof body.serverTime !== "string") throw new Error("Respuesta inválida");
+            data = body;
+            receivedAt = Date.now();
+        } catch {
+            // Si ya había datos se siguen usando; si no, "no disponible"
+            if (data === null) data = "error";
+        }
         update();
-    });
+    }
+
+    load();
+    setInterval(update, 30_000);
+    // Los horarios cubren 24 h: se renuevan cada 10 min
+    setInterval(load, 10 * 60_000);
 </script>
 
 <style>
