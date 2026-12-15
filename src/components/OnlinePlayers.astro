@@ -1,6 +1,10 @@
 <div id="server-status">
     Server: <span id="status-dot">●</span> 
     <span id="status">Conectando...</span> <span id="user-count"></span>
+    <!-- Carga del servidor, como en la lista de servidores del juego: de verde a rojo -->
+    <div id="server-load" class="load" role="meter" aria-label="Carga del servidor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        {Array.from({ length: 20 }, () => <span class="load-cell"></span>)}
+    </div>
     <div id="server-clock" hidden>
         Hora del servidor: <time id="server-clock-time"></time> <small id="server-clock-zone"></small>
     </div>
@@ -20,6 +24,30 @@
     #user-count{
         font-weight: 800;
     }
+
+    .load {
+        display: flex;
+        justify-content: center;
+        gap: 1px;
+        margin: 7px auto 2px;
+    }
+
+    .load-cell {
+        width: 7px;
+        height: 12px;
+        border: 1px solid rgba(0, 0, 0, 0.75);
+        border-radius: 1px;
+        background: rgba(255, 255, 255, 0.07);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+        transition: background-color 0.4s, box-shadow 0.4s;
+    }
+
+    /* Cada cuadradito tiene su color fijo según su posición: 8 verdes, 4 amarillos, 4 naranjas, 4 rojos */
+    .load-cell.on { background: var(--cell); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 4px var(--cell); }
+    .load-cell:nth-child(-n+8) { --cell: #2ecc71; }
+    .load-cell:nth-child(n+9):nth-child(-n+12) { --cell: #f1c40f; }
+    .load-cell:nth-child(n+13):nth-child(-n+16) { --cell: #e67e22; }
+    .load-cell:nth-child(n+17) { --cell: #e74c3c; }
 
     #server-clock {
         margin-top: 4px;
@@ -42,6 +70,8 @@ import { loadServerClock, utcLabel } from '../lib/client/server-clock';
 
 interface ServerStatusResponse {
     online: number;
+    /** Cupo total (todos los GameServers); puede faltar si la API es vieja */
+    max?: number;
     muServer: {
         connectServer: string,
         joinServer: string,
@@ -59,12 +89,26 @@ if (!statusBox || !status || !statusDot || !userCount) {
     throw new Error('Elementos del DOM no encontrados');
 }
 
+const loadBar = document.getElementById('server-load') as HTMLDivElement | null;
+const loadCells = loadBar ? Array.from(loadBar.querySelectorAll<HTMLSpanElement>('.load-cell')) : [];
+
+/** Prende tantos cuadraditos como la carga (al menos uno si hay alguien conectado). */
+function setLoad(users: number, max: number): void {
+    if (!loadBar) return;
+    const ratio = max > 0 ? Math.min(users / max, 1) : 0;
+    const lit = users > 0 ? Math.max(1, Math.ceil(ratio * loadCells.length)) : 0;
+    loadCells.forEach((cell, i) => cell.classList.toggle('on', i < lit));
+    const percent = Math.round(ratio * 100);
+    loadBar.setAttribute('aria-valuenow', String(percent));
+    loadBar.title = max > 0 ? `Carga: ${percent}%` : '';
+}
+
 const COLORS = {
     online: '#2ecc71',
     offline: '#e74c3c'
 } as const;
 
-function setOnline(users: number): void {
+function setOnline(users: number, max = 50): void {
     if (!statusBox || !status || !statusDot || !userCount) {
         throw new Error('Elementos del DOM no encontrados');
     }
@@ -72,6 +116,7 @@ function setOnline(users: number): void {
     statusDot.style.color = COLORS.online;
     statusBox.style.borderColor = COLORS.online;
     userCount.innerText = users.toString();
+    setLoad(users, max);
 }
 
 function setOffline(): void {
@@ -83,6 +128,7 @@ function setOffline(): void {
     statusDot.style.color = COLORS.offline;
     statusBox.style.borderColor = COLORS.offline;
     userCount.innerText = "";
+    setLoad(0, 0);
 }
 
 async function loadServerData(): Promise<void> {
@@ -113,7 +159,7 @@ async function loadServerData(): Promise<void> {
             data.muServer.dataServer != 'running'
         ) throw new Error('One or more server services are broken')
 
-        setOnline(data.online);
+        setOnline(data.online, typeof data.max === 'number' && data.max > 0 ? data.max : 50);
     } catch (error) {
         console.error('Servidor OFFLINE', error);
         setOffline();

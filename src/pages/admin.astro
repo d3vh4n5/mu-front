@@ -10,6 +10,7 @@ import '../assets/styles/news-content.css';
 const ICONS: Record<string, string> = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   tickets: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+  notices: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
   online: '<circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>',
   stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
@@ -28,6 +29,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   { group: 'Gestión', items: [
     { id: 'search', label: 'Buscar', title: 'Cuentas y personajes', desc: 'Buscá por cuenta, correo, nombre o personaje para ver y editar.' },
     { id: 'tickets', label: 'Tickets', title: 'Tickets de soporte', desc: 'Consultas de los jugadores y respuestas del staff.' },
+    { id: 'notices', label: 'Avisos', title: 'Avisos a jugadores', desc: 'Mensajes del staff que el jugador ve al abrir Mi cuenta. No se pueden responder.' },
     { id: 'online', label: 'Online', title: 'Jugadores conectados', desc: 'Quién está dentro del juego en este momento.' },
   ] },
   { group: 'Análisis', items: [
@@ -147,6 +149,29 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
         </div>
         <div id="ticketList"></div>
         <div id="ticketDetail"></div>
+      </section>
+
+      <section data-panel="notices" class="panel" hidden>
+        <div class="panel-title">
+          <h2>Avisos a jugadores</h2>
+          <button type="button" class="link-button" id="refreshNotices">Actualizar</button>
+        </div>
+        <div class="detail">
+          <h3 class="stats-title">Nuevo aviso</h3>
+          <p class="muted stats-note">Le aparece en un cartel la próxima vez que abra Mi cuenta. No puede responderlo: solo tocar "Entendido". Si necesitás que conteste, que abra un ticket.</p>
+          <div id="noticeNewForm"></div>
+        </div>
+        <div class="vip-toolbar notices-toolbar">
+          <label class="sr-only" for="noticeStatus">Estado</label>
+          <select id="noticeStatus">
+            <option value="all">Todos</option>
+            <option value="unread">Sin leer</option>
+            <option value="read">Leídos</option>
+          </select>
+          <label class="sr-only" for="noticeAccount">Cuenta</label>
+          <input id="noticeAccount" type="search" maxlength="10" autocomplete="off" spellcheck="false" placeholder="Filtrar por cuenta">
+        </div>
+        <div id="noticeList"></div>
       </section>
 
       <section data-panel="stats" class="panel" hidden>
@@ -959,6 +984,28 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   .vip-form input { width: 90px; }
   .vip-form .btn { height: 36px; padding: 0 16px !important; }
 
+  /* Avisos a jugadores */
+  .notice-form { display: grid; grid-template-columns: minmax(120px, 160px) 1fr; gap: 10px 12px; align-items: start; }
+  .notice-form:has(input[type="hidden"]) { grid-template-columns: 1fr; }
+  .notice-form label { display: grid; gap: 5px; margin: 0; font-size: 11px; }
+  .notice-form input, .notice-form textarea { box-sizing: border-box; width: 100%; font-size: 13px; }
+  .notice-form input { height: 36px; padding: 0 10px; }
+  .notice-form textarea { padding: 8px 10px; resize: vertical; }
+  .notice-form-msg, .notice-form .error, .notice-form-actions { grid-column: 1 / -1; }
+  .notice-form .error { margin: 0; }
+  .notice-form .error:empty { display: none; }
+  .notice-form-actions { display: flex; justify-content: flex-end; }
+  .notices-toolbar { margin-top: 22px; }
+  .adm-table tr.is-open { background: rgba(255, 165, 0, 0.14); box-shadow: inset 3px 0 0 var(--color-danger); }
+  .notice-detail .detail-head h3 { font-size: 17px; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .notice-detail-label { margin: 0 0 6px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.65; }
+  .notice-detail-body {
+    padding: 12px 14px; border-radius: 6px; border-left: 3px solid var(--color-danger);
+    background: rgba(0, 0, 0, 0.35); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  [data-account-notices] { margin-top: 10px; }
+  @media (max-width: 640px) { .notice-form { grid-template-columns: 1fr; } }
+
   /* Resumen */
   .vip-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
   .vip-summary:empty { display: none; }
@@ -1364,6 +1411,8 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     'account.unban': 'Desban de cuenta',
     'account.verify_email': 'Correo verificado a mano',
     'account.vip': 'Cambio de VIP',
+    'notice.send': 'Aviso enviado',
+    'notice.delete': 'Aviso retirado',
     'character.ban': 'Ban de personaje',
     'character.unban': 'Desban de personaje',
     'character.gm.grant': 'GM otorgado',
@@ -1477,6 +1526,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   // ------------------------------------------------------------------ tabs
   const loaders: Record<string, () => void> = {
     tickets: () => loadTickets(),
+    notices: () => loadNotices(),
     stats: () => loadStats(),
     web: () => loadWebStats(),
     gm: () => initGmTools(),
@@ -1719,6 +1769,208 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   $('ticketStatus')?.addEventListener('change', () => loadTickets());
   $('refreshTickets')?.addEventListener('click', () => loadTickets());
 
+  // ---------------------------------------------------------------- avisos
+  type AdminNotice = {
+    id: number; account: string; subject: string; message: string; from: string; sentBy: string;
+    createdAt: string; readAt: string | null; readIp: string | null;
+  };
+
+  /** Formulario de aviso: con cuenta fija (detalle de cuenta) o para escribirla (sección Avisos). */
+  function noticeFormHtml(account?: string) {
+    return `
+      <form class="notice-form" data-notice-form novalidate>
+        ${account
+          ? `<input type="hidden" name="account" value="${esc(account)}">`
+          : `<label>Cuenta <input name="account" type="text" maxlength="10" required autocomplete="off" spellcheck="false" placeholder="usuario"></label>`}
+        <label>Título <input name="subject" type="text" minlength="3" maxlength="120" required placeholder="Ej.: Sobre tu reclamo"></label>
+        <label class="notice-form-msg">Mensaje <textarea name="message" rows="3" minlength="3" maxlength="2000" required
+          placeholder="Lo que va a leer el jugador. No puede responder."></textarea></label>
+        <p class="error" data-notice-error></p>
+        <div class="notice-form-actions"><button type="submit" class="btn adm-small">Enviar aviso</button></div>
+      </form>`;
+  }
+
+  const noticeState = (n: AdminNotice) =>
+    n.readAt
+      ? `<span class="badge-status st-active">Leído</span> <small class="muted">${esc(formatServerDate(n.readAt))}</small>`
+      : '<span class="badge-status st-unverified">Sin leer</span>';
+
+  /** Avisos de la última carga, por id: el detalle se arma sin volver a pedirlos. */
+  const noticeCache = new Map<number, AdminNotice>();
+  /** Aviso abierto en cada lista (sección Avisos y detalle de cuenta). */
+  const openNotice: Record<'panel' | 'account', number | null> = { panel: null, account: null };
+
+  function renderNoticeTable(items: AdminNotice[], scope: 'panel' | 'account', empty: string) {
+    items.forEach((n) => noticeCache.set(n.id, n));
+    if (!items.some((n) => n.id === openNotice[scope])) openNotice[scope] = null;
+    if (!items.length) return `<p class="result-empty">${esc(empty)}</p>`;
+    const showAccount = scope === 'panel';
+    return `
+      <div class="notice-block" data-notice-scope="${scope}">
+        <p class="muted stats-note">Clic en un aviso para verlo completo.</p>
+        <div class="table-scroll">
+          <table class="adm-table">
+            <thead><tr><th>Enviado</th>${showAccount ? '<th>Cuenta</th>' : ''}<th>Título</th><th>Firma</th><th>Estado</th></tr></thead>
+            <tbody>
+              ${items.map((n) => `
+                <tr class="clickable${n.id === openNotice[scope] ? ' is-open' : ''}" data-notice-row="${n.id}" tabindex="0">
+                  <td>${esc(formatServerDate(n.createdAt))}</td>
+                  ${showAccount ? `<td>${esc(n.account)}</td>` : ''}
+                  <td class="wrap"><strong>${esc(n.subject)}</strong></td>
+                  <td>${esc(n.from)}</td>
+                  <td>${noticeState(n)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div data-notice-detail>${openNotice[scope] ? renderNoticeDetail(noticeCache.get(openNotice[scope]!)!) : ''}</div>
+      </div>`;
+  }
+
+  /** Un aviso solo: datos de envío y lectura, y el texto tal como lo ve el jugador. */
+  function renderNoticeDetail(n: AdminNotice) {
+    return `
+      <article class="detail notice-detail">
+        <div class="detail-head">
+          <h3>${esc(n.subject)} ${n.readAt ? '<span class="badge-status st-active">Leído</span>' : '<span class="badge-status st-unverified">Sin leer</span>'}</h3>
+          <div class="row-actions">
+            ${n.readAt ? '' : `<button type="button" class="btn btn-danger adm-small" data-notice-delete="${n.id}">Retirar</button>`}
+            <button type="button" class="btn btn-ghost adm-small" data-notice-close>Cerrar vista</button>
+          </div>
+        </div>
+        <dl class="detail-grid">
+          <div><dt>Cuenta</dt><dd><button type="button" class="link-button" data-open-account="${esc(n.account)}">${esc(n.account)}</button></dd></div>
+          <div><dt>Enviado</dt><dd>${esc(formatServerDate(n.createdAt))}</dd></div>
+          <div><dt>Firma</dt><dd>${esc(n.from)}${n.from !== n.sentBy ? ` <span class="muted">(cuenta ${esc(n.sentBy)})</span>` : ''}</dd></div>
+          <div><dt>Leído</dt><dd>${n.readAt ? esc(formatServerDate(n.readAt)) : 'Todavía no'}</dd></div>
+          ${n.readIp ? `<div><dt>IP al leerlo</dt><dd>${esc(n.readIp)}</dd></div>` : ''}
+        </dl>
+        <p class="notice-detail-label">Mensaje</p>
+        <div class="notice-detail-body">${esc(n.message)}</div>
+      </article>`;
+  }
+
+  function showNoticeDetail(block: HTMLElement, id: number | null) {
+    const scope = block.dataset.noticeScope as 'panel' | 'account';
+    openNotice[scope] = id;
+    block.querySelectorAll<HTMLElement>('[data-notice-row]').forEach((row) => row.classList.toggle('is-open', Number(row.dataset.noticeRow) === id));
+    const slot = block.querySelector<HTMLElement>('[data-notice-detail]')!;
+    const notice = id ? noticeCache.get(id) : null;
+    slot.innerHTML = notice ? renderNoticeDetail(notice) : '';
+    if (notice) slot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  document.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const block = target.closest<HTMLElement>('[data-notice-scope]');
+    if (!block) return;
+    if (target.closest('[data-notice-close]')) {
+      showNoticeDetail(block, null);
+      return;
+    }
+    const row = target.closest<HTMLElement>('[data-notice-row]');
+    if (!row) return;
+    const id = Number(row.dataset.noticeRow);
+    // Clic en el que ya está abierto: lo cierra
+    showNoticeDetail(block, openNotice[block.dataset.noticeScope as 'panel' | 'account'] === id ? null : id);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-notice-row]');
+    if (!row) return;
+    event.preventDefault();
+    row.click();
+  });
+
+  let noticesLoaded = false;
+
+  async function loadNotices() {
+    const list = $('noticeList');
+    if (!list) return;
+    const form = $('noticeNewForm');
+    if (form && !form.firstElementChild) form.innerHTML = noticeFormHtml();
+    noticesLoaded = true;
+    const status = ($('noticeStatus') as HTMLSelectElement | null)?.value ?? 'all';
+    const account = ($('noticeAccount') as HTMLInputElement | null)?.value.trim() ?? '';
+    const query = new URLSearchParams({ status, ...(account ? { account } : {}) });
+    list.innerHTML = '<p class="result-empty">Cargando...</p>';
+    try {
+      const data = await api<{ unread: number; items: AdminNotice[] }>(`notices?${query}`);
+      list.innerHTML = `
+        <p class="muted stats-note">${fmtNum(data.unread)} sin leer${account ? ` en ${esc(account)}` : ''}. Se muestran los últimos 200.</p>
+        ${renderNoticeTable(data.items, 'panel', 'No hay avisos con este filtro.')}`;
+    } catch (error) {
+      list.innerHTML = `<p class="error">${esc((error as Error).message)}</p>`;
+    }
+  }
+
+  async function loadAccountNotices(username: string) {
+    const box = document.querySelector<HTMLElement>(`[data-account-notices="${CSS.escape(username)}"]`);
+    if (!box) return;
+    try {
+      const data = await api<{ unread: number; items: AdminNotice[] }>(`notices?account=${encodeURIComponent(username)}`);
+      box.innerHTML = renderNoticeTable(data.items, 'account', 'Todavía no se le mandaron avisos.');
+    } catch (error) {
+      box.innerHTML = `<p class="error">${esc((error as Error).message)}</p>`;
+    }
+  }
+
+  /** Después de enviar o retirar: refresca el detalle abierto y la sección Avisos. */
+  async function refreshNotices(account: string) {
+    if (currentAccount && currentAccount.toLowerCase() === account.toLowerCase()) await loadAccountNotices(currentAccount);
+    if (noticesLoaded) await loadNotices();
+  }
+
+  document.addEventListener('submit', async (event) => {
+    const form = (event.target as HTMLElement).closest<HTMLFormElement>('[data-notice-form]');
+    if (!form) return;
+    event.preventDefault();
+    const data = new FormData(form);
+    const body = {
+      account: String(data.get('account') ?? '').trim(),
+      subject: String(data.get('subject') ?? '').trim(),
+      message: String(data.get('message') ?? '').trim(),
+    };
+    const out = form.querySelector<HTMLElement>('[data-notice-error]')!;
+    if (!body.account || body.subject.length < 3 || body.message.length < 3) {
+      out.textContent = 'Completá la cuenta, el título y el mensaje (mínimo 3 caracteres).';
+      return;
+    }
+    out.textContent = '';
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    button.disabled = true;
+    try {
+      const result = await api<{ message: string; notice: AdminNotice }>('notices', { method: 'POST', body });
+      form.reset();
+      setFlash(result.message, 'success');
+      await refreshNotices(result.notice.account);
+    } catch (error) {
+      out.textContent = error instanceof Error ? error.message : 'No se pudo enviar';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-notice-delete]');
+    if (!button) return;
+    const id = Number(button.dataset.noticeDelete);
+    askConfirm({ title: 'Retirar aviso', message: 'El jugador todavía no lo leyó: deja de aparecerle. Queda registrado en la auditoría.', reasonRequired: false, confirmLabel: 'Retirar', danger: true, hideReason: true },
+      async () => {
+        const result = await api<{ message: string }>(`notices/${id}`, { method: 'DELETE' });
+        setFlash(result.message, 'success');
+        await refreshNotices(noticeCache.get(id)?.account ?? '');
+      });
+  });
+
+  $('noticeStatus')?.addEventListener('change', () => loadNotices());
+  $('refreshNotices')?.addEventListener('click', () => loadNotices());
+  let noticeFilterTimer: ReturnType<typeof setTimeout> | undefined;
+  $('noticeAccount')?.addEventListener('input', () => {
+    clearTimeout(noticeFilterTimer);
+    noticeFilterTimer = setTimeout(() => loadNotices(), 350);
+  });
+
   // ---------------------------------------------------------------- search
   const searchResults = $('searchResults');
   const accountDetail = $('accountDetail');
@@ -1773,6 +2025,8 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     try {
       const data = await api<AccountDetail>(`accounts/${encodeURIComponent(username)}`);
       renderAccount(data);
+      openNotice.account = null;
+      loadAccountNotices(data.account.username);
       accountDetail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (error) {
       accountDetail.innerHTML = '';
@@ -1854,6 +2108,10 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           </label>
           <button type="submit" class="btn adm-small">Guardar VIP</button>
         </form>
+
+        <h4>Avisos</h4>
+        ${noticeFormHtml(account.username)}
+        <div data-account-notices="${esc(account.username)}"><p class="result-empty">Cargando avisos...</p></div>
 
         <h4>Personajes (${characters.length})</h4>
         ${characters.length ? `

@@ -59,6 +59,9 @@ const commands = [
           </button>
           <button type="button" role="tab" class="account-tab" id="tab-pagos" data-tab="pagos" aria-controls="pagos" aria-selected="false" tabindex="-1">Mis pagos</button>
           <button type="button" role="tab" class="account-tab" id="tab-datos" data-tab="datos" aria-controls="datos" aria-selected="false" tabindex="-1">Mis datos</button>
+          <button type="button" role="tab" class="account-tab" id="tab-notificaciones" data-tab="notificaciones" aria-controls="notificaciones" aria-selected="false" tabindex="-1">
+            Notificaciones <span id="noticeTabCount" class="tab-count tab-count-new" aria-label="sin leer"></span>
+          </button>
           <button type="button" role="tab" class="account-tab" id="tab-ayuda" data-tab="ayuda" aria-controls="ayuda" aria-selected="false" tabindex="-1">Ayuda y soporte</button>
         </div>
 
@@ -149,6 +152,15 @@ const commands = [
           </p>
         </section>
 
+        <section id="notificaciones" class="tab-panel panel" role="tabpanel" aria-labelledby="tab-notificaciones" data-panel="notificaciones" hidden>
+          <div class="panel-bar">
+            <h2>Notificaciones</h2>
+            <button type="button" id="refreshNoticeHistory" class="link-button">Actualizar</button>
+          </div>
+          <p class="note-muted notice-history-help">Avisos que te mandó el staff. Se muestran solos al entrar; acá los podés volver a leer. No se responden: si necesitás algo, abrí un ticket en Ayuda y soporte.</p>
+          <div id="noticeHistory"><p class="note-muted">Cargando notificaciones...</p></div>
+        </section>
+
         <section id="ayuda" class="tab-panel help-grid" role="tabpanel" aria-labelledby="tab-ayuda" data-panel="ayuda" hidden>
           <div class="panel">
             <h2>Comandos dentro del juego</h2>
@@ -199,6 +211,21 @@ const commands = [
         <p>Ingresá con tu cuenta para gestionar tus personajes y ver tus pagos.</p>
         <a class="btn" href="/login?next=%2Faccount">Ingresar</a>
       </div>
+
+      <!-- Avisos del staff: se muestran uno por uno y no se pueden responder -->
+      <dialog id="noticeDialog" class="notice-dialog" aria-labelledby="noticeSubject" aria-describedby="noticeBody">
+        <p class="notice-eyebrow">
+          <span>Aviso del staff</span>
+          <span id="noticeCount"></span>
+        </p>
+        <h3 id="noticeSubject"></h3>
+        <p id="noticeBody" class="notice-body"></p>
+        <p class="notice-meta">— <strong id="noticeFrom"></strong> · <time id="noticeDate"></time></p>
+        <p id="noticeError" class="message error" hidden></p>
+        <div class="notice-actions">
+          <button type="button" class="btn" id="noticeOk">Entendido</button>
+        </div>
+      </dialog>
     </div>
   </Main>
 </Layout>
@@ -210,6 +237,31 @@ const commands = [
   h2 { margin: 0 0 12px; color: var(--color-danger); font-size: 16px; }
 
   .loading, .login-required { margin: 40px 0; text-align: center; }
+
+  /* --- Aviso del staff --- */
+  .notice-dialog {
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    padding: 22px 22px 18px;
+    border: 1px solid var(--color-danger);
+    border-radius: 12px;
+    background:
+      radial-gradient(ellipse at top, rgba(120, 30, 10, 0.35), transparent 65%),
+      #140805;
+    color: var(--fg);
+    box-shadow: 0 0 32px color-mix(in srgb, var(--color-danger) 30%, transparent), 0 18px 40px rgba(0, 0, 0, 0.6);
+  }
+  .notice-dialog::backdrop { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(2px); }
+  .notice-eyebrow {
+    display: flex; justify-content: space-between; gap: 12px;
+    margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--color-danger);
+  }
+  .notice-eyebrow span + span { opacity: 0.75; }
+  .notice-dialog h3 { margin: 0 0 12px; font-size: 18px; color: #fff; overflow-wrap: anywhere; }
+  .notice-body { margin: 0 0 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .notice-meta { margin: 0 0 16px; font-size: 12px; opacity: 0.8; }
+  .notice-actions { display: flex; justify-content: flex-end; }
   .login-required p { margin-bottom: 18px; }
 
   .panel {
@@ -301,6 +353,11 @@ const commands = [
     background: color-mix(in srgb, var(--fg) 15%, transparent); font-size: 11px; text-align: center;
   }
   .tab-count:empty { display: none; }
+  .tab-count-new { background: var(--color-danger); color: #1a0a04; font-weight: 800; }
+
+  /* --- Historial de notificaciones --- */
+  .notice-history-help { margin-bottom: 14px; }
+  .nlist { display: grid; gap: 8px; }
 
   .panel-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
   .panel-bar h2 { margin: 0; }
@@ -390,6 +447,14 @@ const commands = [
 
 <!-- Estilos de las tarjetas generadas por JS (sin scope de Astro) -->
 <style is:global>
+  .nlist-new {
+    padding: 1px 7px; border-radius: 3px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
+    background: var(--color-danger); color: #1a0a04;
+  }
+  .nlist-body {
+    padding: 12px 16px 16px; border-top: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+    line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
   .pay-table-wrap { overflow-x: auto; }
   .pay-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .pay-table th, .pay-table td {
@@ -706,6 +771,7 @@ const commands = [
       loading?.setAttribute('hidden', '');
       content?.removeAttribute('hidden');
       render();
+      loadNotices();
     } catch (error) {
       if (sessionExpired) return;
       loading?.setAttribute('hidden', '');
@@ -1008,7 +1074,7 @@ const commands = [
   });
 
   // El hash elige la pestaña (#pagos lo usan los mails y la página de pago)
-  const TABS = ['personajes', 'pagos', 'datos', 'ayuda'];
+  const TABS = ['personajes', 'pagos', 'datos', 'notificaciones', 'ayuda'];
   let paymentsLoaded = false;
   let profileLoaded = false;
 
@@ -1030,6 +1096,10 @@ const commands = [
     if (name === 'datos' && !profileLoaded) {
       profileLoaded = true;
       loadProfile();
+    }
+    if (name === 'notificaciones' && !noticeHistoryLoaded) {
+      noticeHistoryLoaded = true;
+      loadNoticeHistory();
     }
     if (name === 'ayuda' && !ticketsLoaded) {
       ticketsLoaded = true;
@@ -1224,6 +1294,125 @@ const commands = [
       setMessage(supportOut, (error as Error).message, 'error');
     } finally {
       if (submit) submit.disabled = false;
+    }
+  });
+
+  // ------------------------------------------------------- avisos del staff
+  type Notice = { id: number; subject: string; message: string; from: string; createdAt: string };
+  const noticeDialog = $('noticeDialog') as HTMLDialogElement | null;
+  let notices: Notice[] = [];
+  let noticeTotal = 0;
+  /** Segundos que tiene que esperar antes de poder tocar "Entendido": así lo lee. */
+  const NOTICE_WAIT_SECONDS = 30;
+  let noticeTimer: ReturnType<typeof setInterval> | undefined;
+
+  /** Cuenta regresiva en el botón; con la hora real, por si el navegador frena el intervalo. */
+  function startNoticeCountdown() {
+    const button = $('noticeOk') as HTMLButtonElement;
+    clearInterval(noticeTimer);
+    const until = Date.now() + NOTICE_WAIT_SECONDS * 1000;
+    const tick = () => {
+      const left = Math.ceil((until - Date.now()) / 1000);
+      if (left > 0) {
+        button.disabled = true;
+        button.textContent = `Entendido (${left})`;
+        return;
+      }
+      clearInterval(noticeTimer);
+      noticeTimer = undefined;
+      button.disabled = false;
+      button.textContent = 'Entendido';
+      button.focus();
+    };
+    tick();
+    noticeTimer = setInterval(tick, 250);
+  }
+
+  function showNextNotice() {
+    const notice = notices[0];
+    if (!noticeDialog) return;
+    if (!notice) {
+      if (noticeDialog.open) noticeDialog.close();
+      return;
+    }
+    $('noticeSubject')!.textContent = notice.subject;
+    $('noticeBody')!.textContent = notice.message;
+    $('noticeFrom')!.textContent = notice.from;
+    const date = $('noticeDate')!;
+    date.setAttribute('datetime', notice.createdAt);
+    date.textContent = formatServerDate(notice.createdAt);
+    $('noticeCount')!.textContent = noticeTotal > 1 ? `${noticeTotal - notices.length + 1} de ${noticeTotal}` : '';
+    $('noticeError')!.hidden = true;
+    if (!noticeDialog.open) noticeDialog.showModal();
+    // Cada aviso arranca su propia espera
+    startNoticeCountdown();
+  }
+
+  /** Avisos sin leer: si falla, no se molesta al jugador (se ven la próxima vez). */
+  async function loadNotices() {
+    try {
+      notices = await api<Notice[]>('/notices');
+      noticeTotal = notices.length;
+      setNoticeCount(notices.length);
+      showNextNotice();
+    } catch {
+      notices = [];
+    }
+  }
+
+  // Pestaña Notificaciones: todos los avisos, para volver a leerlos
+  type NoticeEntry = Notice & { read: boolean };
+  let noticeHistoryLoaded = false;
+
+  function setNoticeCount(unread: number) {
+    const count = $('noticeTabCount');
+    if (count) count.textContent = unread > 0 ? String(unread) : '';
+  }
+
+  async function loadNoticeHistory() {
+    const box = $('noticeHistory');
+    if (!box) return;
+    try {
+      const items = await api<NoticeEntry[]>('/notices/history');
+      setNoticeCount(items.filter((n) => !n.read).length);
+      box.innerHTML = items.length
+        ? `<div class="nlist">${items.map((n, i) => `
+            <details class="tlist-item nlist-item" ${i === 0 ? 'open' : ''}>
+              <summary>
+                <strong>${esc(n.subject)}</strong>
+                ${n.read ? '' : '<span class="nlist-new">Nueva</span>'}
+                <span class="tlist-meta">${esc(n.from)} · ${esc(formatServerDate(n.createdAt))}</span>
+              </summary>
+              <div class="nlist-body">${esc(n.message)}</div>
+            </details>`).join('')}</div>`
+        : '<p class="note-muted">No tenés notificaciones del staff.</p>';
+    } catch (error) {
+      if (sessionExpired) return;
+      box.innerHTML = `<p class="message error">${esc((error as Error).message)}</p>`;
+    }
+  }
+
+  $('refreshNoticeHistory')?.addEventListener('click', () => loadNoticeHistory());
+
+  // Hay que tocar "Entendido": Escape no lo cierra
+  noticeDialog?.addEventListener('cancel', (event) => event.preventDefault());
+
+  $('noticeOk')?.addEventListener('click', async () => {
+    const notice = notices[0];
+    if (!notice || noticeTimer) return;
+    const button = $('noticeOk') as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      await api(`/notices/${notice.id}/read`, { method: 'POST', body: {} });
+      notices.shift();
+      showNextNotice();
+      setNoticeCount(notices.length);
+      if (noticeHistoryLoaded) loadNoticeHistory();
+    } catch (error) {
+      const out = $('noticeError')!;
+      out.textContent = error instanceof Error ? error.message : 'No se pudo marcar como leído';
+      out.hidden = false;
+      button.disabled = false;
     }
   });
 
