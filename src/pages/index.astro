@@ -22,9 +22,23 @@ const latestNews = (await fetchNewsPage(1, 3))?.items ?? [];
 			{!heroOverBanner && <HomeIntro />}
 
 			<h3 class:list={[{ 'first-section': heroOverBanner }]}>Noticias</h3>
-			<p class="notice">
-				<strong>¡Servidor online!</strong> Crea tu cuenta, descarga el cliente y entra a jugar.
-			</p>
+			{config.home.incident ? (
+				<div class="incident">
+					<svg class="incident-icon" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M12 3.5 2.5 20h19L12 3.5Z" />
+						<path d="M12 10v4.5M12 17.4v.1" />
+					</svg>
+					<div>
+						<strong class="incident-title">Servidor temporalmente fuera de línea</strong>
+						<p>El servidor está caído por un incidente de nuestro proveedor. Ya estamos en contacto con ellos para recuperarlo lo antes posible.</p>
+						<p>Hasta entonces no se podrá entrar al juego, crear cuentas ni iniciar sesión en la web. ¡Gracias por la paciencia!</p>
+					</div>
+				</div>
+			) : (
+				<p class="notice">
+					<strong>¡Servidor online!</strong> Crea tu cuenta, descarga el cliente y entra a jugar.
+				</p>
+			)}
 
 			{latestNews.length > 0 && (
 				<>
@@ -114,6 +128,25 @@ const latestNews = (await fetchNewsPage(1, 3))?.items ?? [];
 	}
 
 	.notice strong { color: var(--color-danger); }
+
+	/* aviso de servidor caído (config.home.incident) */
+	.incident {
+		display: flex;
+		align-items: flex-start;
+		gap: 14px;
+		margin: 0 0 10px;
+		padding: 14px 16px;
+		border: 1px solid rgba(255, 82, 71, 0.45);
+		border-left: 3px solid #ff5247;
+		border-radius: 0 4px 4px 0;
+		background: rgba(150, 20, 16, 0.22);
+		font-size: 13px;
+		line-height: 1.55;
+	}
+
+	.incident-icon { flex: none; color: #ff5247; }
+	.incident-title { font-size: 15px; color: #ff7a70; }
+	.incident p { margin: 6px 0 0; }
 
 	.server-sheet {
 		margin: 0 0 12px;
