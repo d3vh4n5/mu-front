@@ -36,7 +36,7 @@ export const config = {
             url: "https://www.instagram.com/mu.campana/"
         },
         discord: {
-            url: "https://discord.gg/RjfDb2wRcv"
+            url: "https://discord.gg/wpUTQ9bw4c"
         }
     },
     contact: {
