@@ -19,7 +19,7 @@ export const config = {
     home: {
         // Servidor caído: con true, la portada muestra el aviso rojo de incidente en
         // lugar de "¡Servidor online!". Volver a false cuando el servidor esté de vuelta
-        incident: true as boolean,
+        incident: false as boolean,
         // Portada: "presentacion" = banner a pantalla completa con la bienvenida encima;
         //          "compacto"     = banner con su proporción y la bienvenida dentro del contenedor
         hero: "presentacion" as "presentacion" | "compacto",
