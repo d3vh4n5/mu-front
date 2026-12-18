@@ -65,7 +65,7 @@ export function mountTeam(root: HTMLElement, { api, esc, setFlash, askConfirm, f
           <td>${esc(m.addedBy)}</td><td>${esc(formatDate(m.addedAt))}</td>
           <td><button type="button" class="btn btn-danger adm-small" data-team-act="remove-member">Quitar acceso</button></td></tr>`).join('')}</tbody>
       </table></div>
-      <div class="panel-title"><h2>Roles</h2><button type="button" class="btn" data-team-act="new-role">+ Nuevo rol</button></div>
+      <div class="panel-title team-roles-title"><h2>Roles</h2><button type="button" class="btn" data-team-act="new-role">+ Nuevo rol</button></div>
       ${editing === null ? '' : roleForm()}
       <div class="table-scroll"><table class="adm-table">
         <thead><tr><th>Rol</th><th>Personas</th><th>Permisos</th><th></th></tr></thead>

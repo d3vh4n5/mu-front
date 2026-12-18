@@ -993,6 +993,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   .detail h4 { margin: 18px 0 8px; color: var(--color-danger); font-size: 13px; }
 
   /* Formulario VIP compacto (detalle de cuenta) */
+  .panel-access-now { margin: 0; font-size: 13px; align-self: center; }
   .vip-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
   .vip-form label { display: grid; gap: 5px; margin: 0; font-size: 11px; }
   .vip-form select, .vip-form input { box-sizing: border-box; height: 36px; padding: 0 10px; font-size: 13px; }
@@ -1106,6 +1107,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   .role-grid legend { padding: 0 4px; font-size: 12px; color: var(--color-danger); }
   .role-check { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; cursor: pointer; }
   .role-check input, .adm-table input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; }
+  .team-roles-title { margin-top: 28px; margin-bottom: 16px; }
   .refund-foot [hidden] { display: none; }
   .refund-scroll { max-height: 420px; overflow: auto; }
   .refund-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
@@ -1379,6 +1381,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     characters: { name: string; account: string; className: string; level: number; resets: number; status: CharacterStatus }[];
   };
   type AccountDetail = {
+    panelRole: { id: number; name: string; isOwner: boolean } | null;
     account: {
       username: string; name: string; email: string; status: AccountStatus; emailVerified: boolean;
       storedAccountLevel: number; accountLevel: number; vipExpiresAt: string | null; createdAt: string | null;
@@ -2072,6 +2075,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     try {
       const data = await api<AccountDetail>(`accounts/${encodeURIComponent(username)}`);
       renderAccount(data);
+      fillPanelRoles(data.panelRole);
       openNotice.account = null;
       loadAccountNotices(data.account.username);
       accountDetail.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2099,6 +2103,35 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           </tbody>
         </table>
       </div>`;
+  }
+
+  /** Acceso al panel de la cuenta: todos lo ven; solo el Dueño lo cambia. */
+  function panelAccessHtml({ panelRole }: AccountDetail) {
+    const current = panelRole ? `<strong>${esc(panelRole.name)}</strong>` : 'Sin acceso';
+    if (!me?.isOwner) return `<h4>Acceso al panel</h4><p class="panel-access-now">${current}</p>`;
+    return `
+      <h4>Acceso al panel</h4>
+      <form class="vip-form" data-panel-access>
+        <label>Rol
+          <select name="roleId" required disabled><option>Cargando roles...</option></select>
+        </label>
+        <button type="submit" class="btn adm-small">${panelRole ? 'Cambiar rol' : 'Dar acceso'}</button>
+        ${panelRole ? '<button type="button" class="btn btn-danger adm-small" data-act="panel-remove">Quitar acceso</button>' : ''}
+        <span class="muted panel-access-now">Ahora: ${current}</span>
+      </form>`;
+  }
+
+  async function fillPanelRoles(panelRole: AccountDetail['panelRole']) {
+    const select = accountDetail?.querySelector<HTMLSelectElement>('[data-panel-access] select');
+    if (!select) return;
+    try {
+      const { roles } = await api<{ roles: { id: number; name: string }[] }>('team');
+      select.innerHTML = roles.map((r) =>
+        `<option value="${r.id}" ${r.id === panelRole?.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+      select.disabled = false;
+    } catch (error) {
+      select.innerHTML = `<option>${esc((error as Error).message)}</option>`;
+    }
   }
 
   function renderAccount(data: AccountDetail) {
@@ -2136,6 +2169,8 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           <div><dt>Último ingreso</dt><dd>${esc(fmtDate(connection.lastConnect))}</dd></div>
           <div><dt>Horas online</dt><dd>${fmtNum(connection.onlineHours)}</dd></div>
         </dl>
+
+        ${panelAccessHtml(data)}
 
         <h4>VIP</h4>
         <form class="vip-form" data-vip-form>
@@ -2287,6 +2322,14 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
         askConfirm({ title: `Dar GM a ${character}`, message: 'El personaje tendrá comandos de GameMaster dentro del juego.', reasonRequired: false, confirmLabel: 'Dar GM' },
           (reason) => runAndRefresh(`characters/${enc(character!)}/gm`, reason ? { reason } : {}));
         break;
+      case 'panel-remove':
+        askConfirm({ title: `Quitar acceso al panel a ${username}`, message: 'La cuenta deja de entrar al panel. No cambia nada dentro del juego.', reasonRequired: false, confirmLabel: 'Quitar acceso', danger: true, hideReason: true },
+          async () => {
+            const result = await api<{ message: string }>(`team/${enc(username!)}`, { method: 'DELETE' });
+            setFlash(result.message, 'success');
+            await openAccount(username!);
+          });
+        break;
       case 'character-ungm':
         askConfirm({ title: `Quitar GM a ${character}`, message: 'El personaje volverá a ser normal.', reasonRequired: false, confirmLabel: 'Quitar GM' },
           (reason) => runAndRefresh(`characters/${enc(character!)}/ungm`, reason ? { reason } : {}));
@@ -2295,6 +2338,20 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   });
 
   accountDetail?.addEventListener('submit', (event) => {
+    const access = (event.target as HTMLElement).closest<HTMLFormElement>('[data-panel-access]');
+    if (access) {
+      event.preventDefault();
+      const username = access.closest<HTMLElement>('[data-account]')?.dataset.account!;
+      const select = access.querySelector<HTMLSelectElement>('select')!;
+      const roleName = select.selectedOptions[0]?.textContent ?? '';
+      askConfirm({ title: `Acceso al panel de ${username}`, message: `Va a entrar al panel con el rol ${roleName}. Si tiene la sesión abierta, tiene que volver a ingresar para ver el link Admin.`, reasonRequired: false, confirmLabel: 'Guardar', hideReason: true },
+        async () => {
+          const result = await api<{ message: string }>('team', { method: 'POST', body: { username, roleId: Number(select.value) } });
+          setFlash(result.message, 'success');
+          await openAccount(username);
+        });
+      return;
+    }
     const form = (event.target as HTMLElement).closest<HTMLFormElement>('[data-vip-form]');
     if (!form) return;
     event.preventDefault();
