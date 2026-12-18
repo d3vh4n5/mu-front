@@ -11,6 +11,8 @@ type VipCatalog = {
 	currency: string;
 	/** true: pago online con Mercado Pago (Checkout Pro). false: cobro por WhatsApp. */
 	checkout?: boolean;
+	/** true: compras pausadas (MP_SALES_ENABLED=false en la API). */
+	salesPaused?: boolean;
 	contact: { whatsapp: string; whatsappUrl: string } | null;
 	plans: {
 		level: number;
@@ -45,6 +47,7 @@ if (token) {
 }
 
 const checkout = catalog?.checkout === true;
+const salesPaused = catalog?.salesPaused === true;
 
 const money = new Intl.NumberFormat('es-AR', {
 	style: 'currency',
@@ -154,7 +157,9 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 					<div class="section-heading">
 						<p class="eyebrow">Precios</p>
 						<h2>Elegí cuántos días</h2>
-						{checkout ? (
+						{salesPaused ? (
+							<p>Las compras de VIP están pausadas por el momento.</p>
+						) : checkout ? (
 							<p>Pagás con Mercado Pago: tarjeta, débito o dinero en cuenta. El VIP se activa solo apenas se acredita el pago.</p>
 						) : (
 							<p>Pagás con Mercado Pago a través de nuestro WhatsApp. El VIP se activa en tu cuenta cuando se acredita el pago.</p>
@@ -176,7 +181,9 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 												<strong class="price-amount">{money.format(option.price)}</strong>
 												<span class="price-per-day">{money.format(Math.round(option.price / option.days))} por día</span>
 												{saving > 0 && <span class="price-saving">Ahorrás {saving}%</span>}
-												{checkout && username ? (
+												{salesPaused ? (
+													<span class="btn btn-pay btn-pay-off" aria-disabled="true">Compras pausadas</span>
+												) : checkout && username ? (
 														<button type="button" class="btn btn-pay btn-mp js-checkout" data-level={plan.level} data-days={option.days}>
 															<svg class="btn-mp-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/><path d="M6 15h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
 															<span class="js-checkout-label">Pagar con <strong>Mercado Pago</strong></span>
@@ -198,7 +205,7 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 
 					<p id="checkoutError" class="pay-error" role="alert" hidden></p>
 
-					{checkout ? (
+					{salesPaused ? null : checkout ? (
 						<ol class="pay-steps">
 							<li><strong>Ingresá</strong> con tu cuenta en la web.</li>
 							<li><strong>Elegí</strong> la duración y tocá "Pagar con Mercado Pago".</li>

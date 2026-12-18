@@ -1,0 +1,91 @@
+---
+/** Comprobante interno de una devolución, para imprimir o guardar en PDF. Los datos los da la API según el rol. */
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { config } from '../../constants/config';
+---
+
+<AdminLayout title="Comprobante de devolución">
+  <main class="receipt">
+    <p id="receiptState" role="status">Cargando comprobante...</p>
+    <article id="receipt" hidden>
+      <header>
+        <strong>{config.project.alias}</strong>
+        <h1>Constancia de devolución</h1>
+      </header>
+      <dl id="receiptData"></dl>
+      <p class="note">
+        Constancia interna emitida por {config.project.alias}. El comprobante oficial de la operación es el de Mercado Pago,
+        y se busca con los números de operación y de devolución.
+      </p>
+      <button type="button" id="receiptPrint">Imprimir o guardar en PDF</button>
+    </article>
+  </main>
+</AdminLayout>
+
+<script>
+  import { formatMoney, formatServerDate, MAIL_STATUS_LABELS, methodLabel, type MailStatus } from '../../lib/client/payments';
+  import type { Refund } from '../../lib/client/refunds-csv';
+
+  const state = document.getElementById('receiptState')!;
+  const id = new URLSearchParams(location.search).get('pago') ?? '';
+
+  async function load() {
+    const response = await fetch(`/api/admin/refunds/${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store' });
+    const r = (await response.json().catch(() => ({}))) as Refund & { message?: string };
+    if (!response.ok) throw new Error(r.message || 'No se pudo cargar el comprobante');
+    if (r.status !== 'approved') throw new Error('La devolución todavía no está confirmada por Mercado Pago.');
+    const rows: [string, string][] = [
+      ['Monto devuelto', formatMoney(r.amount, r.currency)],
+      ['Cuenta', r.account],
+      ['Correo del pagador', r.payerEmail ?? '-'],
+      ['Compra', `VIP ${r.days} días`],
+      ['Medio de pago', methodLabel(r.paymentMethod)],
+      ['Fecha del pago', formatServerDate(r.paidAt)],
+      ['N.º de operación (Mercado Pago)', r.mpPaymentId],
+      ['N.º de devolución (Mercado Pago)', r.mpRefundId ?? '-'],
+      ['Fecha de la devolución', formatServerDate(r.completedAt)],
+      ['Motivo', r.reason],
+      ['Realizada por', r.requestedBy],
+      ['Aviso al jugador', r.mailTo
+        ? `${r.mailTo} (${MAIL_STATUS_LABELS[r.mailStatus as MailStatus] ?? r.mailStatus ?? '-'}, ${formatServerDate(r.mailSentAt)})`
+        : 'Sin envío de mail registrado'],
+      ['Orden interna', r.paymentId],
+    ];
+    const list = document.getElementById('receiptData')!;
+    for (const [label, value] of rows) {
+      const row = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = value;
+      row.append(dt, dd);
+      list.append(row);
+    }
+    // Nombre sugerido al guardar como PDF
+    document.title = `Devolucion ${r.mpRefundId ?? r.id} - ${r.account}`;
+    state.hidden = true;
+    document.getElementById('receipt')!.hidden = false;
+  }
+
+  document.getElementById('receiptPrint')!.addEventListener('click', () => window.print());
+  load().catch((error: Error) => (state.textContent = error.message));
+</script>
+
+<style>
+  .receipt { max-width: 720px; margin: 0 auto; padding: 32px 20px; }
+  .receipt article { padding: 32px; background: #fff; color: #1b1b1b; }
+  .receipt header { border-bottom: 2px solid #1b1b1b; margin-bottom: 16px; }
+  .receipt h1 { margin: 4px 0 14px; font-size: 22px; color: #1b1b1b; }
+  .receipt dl { margin: 0; }
+  .receipt dl :global(div) { display: grid; grid-template-columns: 240px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid #ddd; }
+  .receipt dl :global(dt) { color: #555; }
+  .receipt dl :global(dd) { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .receipt .note { margin: 18px 0; font-size: 13px; color: #555; }
+  .receipt button { padding: 10px 16px; cursor: pointer; }
+  @media (max-width: 560px) { .receipt dl :global(div) { grid-template-columns: 1fr; gap: 2px; } }
+  @media print {
+    :global(html), :global(body) { background: #fff !important; }
+    .receipt, .receipt article { padding: 0; }
+    .receipt button { display: none; }
+  }
+</style>

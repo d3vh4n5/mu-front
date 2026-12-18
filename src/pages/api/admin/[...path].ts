@@ -14,8 +14,10 @@ const ALLOWED: Record<string, RegExp[]> = {
     /^tickets$/, /^tickets\/summary$/, /^tickets\/\d{1,9}$/, /^tickets\/\d{1,9}\/attachments\/\d{1,9}$/,
     /^notices$/,
     /^play-access$/,
+    /^me$/, /^team$/, /^refunds$/, /^refunds\/[0-9a-fA-F-]{36}$/,
   ],
   POST: [
+    /^roles$/, /^team$/, /^refunds\/[0-9a-fA-F-]{36}$/,
     /^accounts\/[^/]{1,10}\/(ban|unban|vip|verify-email)$/,
     /^characters\/[^/]{1,10}\/(ban|unban|gm|ungm|edit)$/,
     /^news$/, /^news\/images$/,
@@ -27,8 +29,8 @@ const ALLOWED: Record<string, RegExp[]> = {
     /^notices$/,
     /^play-access\/accounts$/,
   ],
-  PUT: [/^news\/\d{1,9}$/, /^benefits\/default$/, /^promotions\/\d{1,9}$/, /^play-access\/mode$/],
-  DELETE: [/^news\/\d{1,9}$/, /^promotions\/\d{1,9}$/, /^play-access\/accounts\/[^/]{1,10}$/, /^notices\/\d{1,9}$/],
+  PUT: [/^roles\/\d{1,9}$/, /^news\/\d{1,9}$/, /^benefits\/default$/, /^promotions\/\d{1,9}$/, /^play-access\/mode$/],
+  DELETE: [/^roles\/\d{1,9}$/, /^team\/[^/]{1,10}$/, /^news\/\d{1,9}$/, /^promotions\/\d{1,9}$/, /^play-access\/accounts\/[^/]{1,10}$/, /^notices\/\d{1,9}$/],
 };
 
 const forward: APIRoute = async ({ params, request, cookies, clientAddress }) => {

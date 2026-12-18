@@ -21,6 +21,7 @@ const ICONS: Record<string, string> = {
   benefits: '<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-4-6-1.5S9 9 12 9c3 0 6-.5 6-1.5S14 5 12 9"/>',
   news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
   updates: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
   play: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
 };
 
@@ -47,6 +48,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   { group: 'Sitio', items: [
     { id: 'news', label: 'Noticias', title: 'Noticias', desc: 'Publicaciones de la portada y la sección de noticias.' },
     { id: 'updates', label: 'Actualizaciones', title: 'Archivos publicados', desc: 'Launcher, updater y manifest disponibles para descargar.' },
+    { id: 'team', label: 'Equipo', title: 'Equipo y roles', desc: 'Quién entra al panel y qué puede hacer.' },
   ] },
 ];
 ---
@@ -71,7 +73,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           <Image src={logoImg} alt="" width={44} height={44} class="adm-logo" />
           <span>
             <strong>{config.project.alias}</strong>
-            <small>Panel de administración</small>
+            <small id="adminRole">Panel de administración</small>
           </span>
         </a>
 
@@ -454,6 +456,20 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           <button type="button" class="btn btn-ghost adm-small" id="payNext" disabled>Siguiente</button>
         </div>
         <div id="payDetail"></div>
+
+        <div class="panel-title">
+          <h2>Devoluciones</h2>
+          <div class="row-actions">
+            <button type="button" class="btn btn-ghost adm-small" id="refundExport" hidden>Descargar CSV</button>
+            <button type="button" class="btn btn-danger adm-small" id="refundBulkOpen">Devolver varios</button>
+          </div>
+        </div>
+        <div id="refundBulk" class="detail" hidden></div>
+        <div id="refundList"></div>
+      </section>
+
+      <section data-panel="team" class="panel" hidden>
+        <div id="teamRoot"></div>
       </section>
 
       <section data-panel="play" class="panel" hidden>
@@ -1085,6 +1101,14 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   .adm-table tr.clickable { cursor: pointer; }
   .adm-table tr.clickable:hover { background: rgba(255, 165, 0, 0.08); }
   .row-actions { display: flex; gap: 6px; }
+  .role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 14px 0; }
+  .role-grid fieldset { margin: 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); }
+  .role-grid legend { padding: 0 4px; font-size: 12px; color: var(--color-danger); }
+  .role-check { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; cursor: pointer; }
+  .role-check input, .adm-table input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; }
+  .refund-foot [hidden] { display: none; }
+  .refund-scroll { max-height: 420px; overflow: auto; }
+  .refund-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
 
   .upd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px; }
   .upd-grid .detail { margin-top: 0; }
@@ -1296,6 +1320,9 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   import { POLL_DEFAULTS, pollFromInputs } from '../lib/client/news-poll-form';
   import { mountPollPanel } from '../lib/client/admin-news-poll';
   import { loadServerClock } from '../lib/client/server-clock';
+  import { applyAccess, canDo, TAB_PERMISSION, type AdminMe } from '../lib/client/admin-access';
+  import { mountRefunds, receiptUrl } from '../lib/client/admin-refunds';
+  import { mountTeam } from '../lib/client/admin-team';
   import {
     STATUS_LABELS as PAY_STATUS_LABELS,
     formatMoney,
@@ -1430,6 +1457,18 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     'payment.deliver': 'Pago acreditado a mano',
     'payment.revoke': 'VIP de pago revocado',
     'payment.resend_mail': 'Mail de pago reenviado',
+    'payment.refund.request': 'Devolución pedida',
+    'payment.refund.approved': 'Pago devuelto',
+    'payment.refund.in_process': 'Devolución en proceso',
+    'payment.refund.rejected': 'Devolución rechazada',
+    'payment.refund.uncertain': 'Devolución sin confirmar',
+    'role.create': 'Rol creado',
+    'role.update': 'Rol editado',
+    'role.delete': 'Rol borrado',
+    'member.add': 'Persona agregada al equipo',
+    'member.role_change': 'Cambio de rol',
+    'member.remove': 'Acceso quitado',
+    'member.owner_assigned': 'Dueño asignado',
     'ticket.reply': 'Ticket respondido',
     'ticket.reply_close': 'Ticket respondido y cerrado',
     'ticket.close': 'Ticket cerrado',
@@ -1467,7 +1506,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     'game.set_buff': '/setbuff',
   };
   const TARGET_LABEL: Record<string, string> = {
-    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago', ticket: 'ticket', play: 'cliente 3D', game: 'juego',
+    account: 'cuenta', character: 'pj', news: 'noticia', promotion: 'promo', benefits: 'beneficios', payment: 'pago', ticket: 'ticket', play: 'cliente 3D', game: 'juego', role: 'rol', member: 'equipo',
   };
   /** Comandos del juego: servidor y personaje del GM, guardados en Details. */
   const gameInfo = (e: AuditEntry) => {
@@ -1490,6 +1529,9 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   const fmtDate = (value: string | null) => (value ? new Date(value).toLocaleString('es-AR') : '-');
   const fmtNum = (n: number) => n.toLocaleString('es-AR');
   const badge = (status: string) => `<span class="badge-status st-${esc(status)}">${esc(STATUS_LABEL[status] ?? status)}</span>`;
+
+  /** Rol y permisos propios (GET /admin/me). */
+  let me: AdminMe | null = null;
 
   const flash = $('flash');
   function setFlash(text: string, type: 'success' | 'error' | '' = '') {
@@ -1531,7 +1573,8 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     web: () => loadWebStats(),
     gm: () => initGmTools(),
     vip: () => loadVips(),
-    payments: () => { if (!payLoaded) loadAdminPayments(); },
+    payments: () => { if (!payLoaded) { loadAdminPayments(); refunds.loadList(); } },
+    team: () => team.load(),
     online: () => loadOnline(),
     audit: () => loadAudit(auditOffset),
     updates: () => loadUpdates(),
@@ -1907,6 +1950,10 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   async function loadAccountNotices(username: string) {
     const box = document.querySelector<HTMLElement>(`[data-account-notices="${CSS.escape(username)}"]`);
     if (!box) return;
+    if (!me || !canDo(me, 'notices.view')) {
+      box.innerHTML = '<p class="result-empty">Tu rol no puede ver avisos.</p>';
+      return;
+    }
     try {
       const data = await api<{ unread: number; items: AdminNotice[] }>(`notices?account=${encodeURIComponent(username)}`);
       box.innerHTML = renderNoticeTable(data.items, 'account', 'Todavía no se le mandaron avisos.');
@@ -2377,7 +2424,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
 
   // ---------------------------------------------------------------- pagos
   type AdminPayment = Payment & {
-    account: string; payerEmail: string | null; mpPreferenceId: string | null;
+    account: string; refundBlocker: string | null; refundStatus: string | null; payerEmail: string | null; mpPreferenceId: string | null;
     vipLevelBefore: number | null; vipExpiresBefore: string | null; revokedAt: string | null; updatedAt: string;
     /** Cuenta del admin si fue manual. */
     deliveredBy: string | null; revokedBy: string | null;
@@ -2515,15 +2562,17 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       const [p] = await Promise.all([api<AdminPaymentDetail>(`payments/${encodeURIComponent(id)}`), loadServerClock()]);
       const canRevoke = p.delivered && !p.revoked;
       const canDeliver = p.status === 'approved' && !p.delivered;
-      const canResend = p.delivered || p.revoked;
+      const canResend = p.delivered || p.revoked || p.status === 'refunded';
       box.innerHTML = `
-        <div class="detail" data-payment="${esc(p.id)}">
+        <div class="detail" data-payment="${esc(p.id)}" data-refund-info="${esc(`${p.account}, ${formatMoney(p.amount, p.currency)}, operación ${p.mpPaymentId ?? '-'}`)}">
           <div class="detail-head">
             <h3>Pago ${payBadge(p.status)}</h3>
             <div class="row-actions">
               <button type="button" class="btn btn-ghost adm-small" data-pay-act="recheck">Reconsultar en MP</button>
               ${canDeliver ? '<button type="button" class="btn adm-small" data-pay-act="deliver">Acreditar VIP</button>' : ''}
               ${canRevoke ? '<button type="button" class="btn btn-danger adm-small" data-pay-act="revoke">Quitar VIP</button>' : ''}
+              ${p.refundBlocker || p.refundStatus === 'processing' || p.refundStatus === 'in_process' ? '' : `<button type="button" class="btn btn-danger adm-small" data-pay-act="refund">${p.refundStatus === 'uncertain' ? 'Reintentar devolución' : 'Devolver pago'}</button>`}
+              ${p.status === 'refunded' ? `<a class="btn btn-ghost adm-small" href="${esc(receiptUrl(p.id))}" target="_blank" rel="noopener">Comprobante</a>` : ''}
               ${canResend ? '<button type="button" class="btn btn-ghost adm-small" data-pay-act="resend-mail">Reenviar mail</button>' : ''}
               <button type="button" class="btn btn-ghost adm-small" data-pay-act="close">Cerrar</button>
             </div>
@@ -2579,11 +2628,24 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     if (vipLoaded) await loadVips();
   }
 
+  async function refundPayment(id: string, reason: string) {
+    try {
+      const result = await api<{ message: string }>(`refunds/${encodeURIComponent(id)}`, { method: 'POST', body: { reason } });
+      setFlash(result.message, 'success');
+    } finally {
+      // También si falla: puede haber quedado incierta
+      await Promise.all([loadAdminPayments(), refunds.loadList()]);
+    }
+  }
+
+  const refunds = mountRefunds({ api, esc, setFlash, askConfirm, onChange: () => loadAdminPayments() });
+  const team = mountTeam($('teamRoot')!, { api, esc, setFlash, askConfirm, formatDate: formatServerDate });
+
   $('payFilters')?.addEventListener('submit', (event) => {
     event.preventDefault();
     loadAdminPayments(0);
   });
-  $('refreshPayments')?.addEventListener('click', () => loadAdminPayments());
+  $('refreshPayments')?.addEventListener('click', () => { loadAdminPayments(); refunds.loadList(); });
   $('payPrev')?.addEventListener('click', () => loadAdminPayments(Math.max(0, payOffset - PAY_PAGE)));
   $('payNext')?.addEventListener('click', () => loadAdminPayments(payOffset + PAY_PAGE));
 
@@ -2615,8 +2677,12 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
         askConfirm({ title: 'Reenviar mail', message: 'Se vuelve a mandar al correo actual de la cuenta el último aviso de este pago (VIP activo o VIP quitado). Útil si el jugador corrigió su correo.', reasonRequired: false, hideReason: true, confirmLabel: 'Reenviar' },
           () => payAction(id, 'resend-mail'));
         break;
+      case 'refund':
+        askConfirm({ title: 'Devolver pago', message: `Se devuelve el total por Mercado Pago: ${button.closest<HTMLElement>('[data-refund-info]')?.dataset.refundInfo ?? ''}. Se quita el VIP y se avisa por mail. No se puede deshacer. El motivo lo va a leer el jugador.`, reasonRequired: true, confirmLabel: 'Devolver la plata', danger: true },
+          (reason) => refundPayment(id, reason));
+        break;
       case 'revoke':
-        askConfirm({ title: 'Quitar VIP del pago', message: 'Se restan los días de este pago al vencimiento del VIP de la cuenta. Usalo si devolviste el dinero.', reasonRequired: true, confirmLabel: 'Quitar VIP', danger: true },
+        askConfirm({ title: 'Quitar VIP del pago', message: 'Se restan los días de este pago al vencimiento del VIP de la cuenta. No devuelve la plata: para eso usá Devolver pago.', reasonRequired: true, confirmLabel: 'Quitar VIP', danger: true },
           (reason) => payAction(id, 'revoke', { reason }));
         break;
     }
@@ -4191,16 +4257,31 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   itemsDialog?.addEventListener('close', () => { $('itemsRoot')!.innerHTML = ''; });
 
   // ------------------------------------------------------------------ init
-  getSession().then((session) => {
+  getSession().then(async (session) => {
     if (!isAdmin(session)) return showDenied();
+    try {
+      me = await api<AdminMe>('me');
+    } catch {
+      return showDenied();
+    }
+    const access = me;
+    applyAccess(access);
+    const allowed = (tab: string) => canDo(access, TAB_PERMISSION[tab] ?? 'owner');
+    $('adminRole')!.textContent = access.roleName;
     $('adminLoading')?.setAttribute('hidden', '');
     $('adminApp')?.removeAttribute('hidden');
     const name = $('adminName');
     if (name && session.authenticated) name.textContent = session.user.username;
     // Sección pedida en la URL (#web, #stats...)
     const requested = location.hash.slice(1);
-    const hasSection = Boolean(requested && document.querySelector(`.tab[data-tab="${CSS.escape(requested)}"]`));
+    const hasSection = Boolean(requested && allowed(requested) && document.querySelector(`.tab[data-tab="${CSS.escape(requested)}"]`));
     if (hasSection) showTab(requested);
+    else if (!allowed('search')) {
+      // La primera sección que puede ver
+      const first = [...document.querySelectorAll<HTMLElement>('.tab')].find((t) => allowed(t.dataset.tab!));
+      if (first) showTab(first.dataset.tab!);
+    }
+    if (!allowed('tickets')) return;
     // Al entrar sin sección pedida: si hay tickets sin cerrar se muestran primero
     api<{ open: number; waiting: number }>('tickets/summary')
       .then(({ open, waiting }) => {
