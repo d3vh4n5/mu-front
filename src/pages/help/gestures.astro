@@ -1,0 +1,29 @@
+---
+import Main from '../../components/Main.astro';
+import Layout from '../../layouts/Layout.astro';
+import MuTable from '../../components/MuTable.astro';
+import { gestures } from '../../data/gestures.data';
+
+const columns = ["Español", "Inglés", "Qué hace"]
+
+---
+
+<Layout heading={{ eyebrow: "Guía del jugador", title: "Gestos", lead: "Animaciones para divertirte con otros jugadores. No cambian nada en el combate ni en tu personaje." }} title="Gestos" description="Lista de gestos de Mu Campana: bailes, festejos y más animaciones que se activan escribiendo un comando en el chat del juego.">
+	<Main>
+		<div class="container">
+
+			<p>
+				Escribe el comando en el chat con tu personaje parado y sin pelear. Puedes usarlo en español o en inglés: hace lo mismo. Los jugadores que estén cerca también lo ven.
+			</p>
+
+			<MuTable columns={columns} data={gestures} />
+
+			<p class="back"><a href="/help">← Volver al manual</a></p>
+
+		</div>
+	</Main>
+</Layout>
+
+<style>
+	.back { text-align: center; }
+</style>
