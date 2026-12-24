@@ -106,7 +106,7 @@ export const prerender = false;
       return true;
     }
     if (o.statusDetail === 'partially_paid') {
-      show('Pago incompleto', 'Llegó menos de lo pedido. Escribinos por un ticket.');
+      show('Pago incompleto', 'Llegó menos de lo pedido. Escribinos por un ticket. No envíes la diferencia a esta dirección: no se suma sola.');
       return false;
     }
     switch (o.status) {
@@ -121,9 +121,10 @@ export const prerender = false;
         show('Recibimos tu envío', 'Lo estamos confirmando. No hace falta que envíes nada más; esto puede tardar unos minutos.');
         return false;
       case 'expired':
+        // Se sigue consultando: un envío que llega tarde se acredita igual
         $('retryLink').hidden = false;
-        show('La orden venció', 'No envíes plata a esta dirección. Creá una orden nueva.');
-        return true;
+        show('La orden venció', 'Si ya enviaste la plata, no mandes nada más: se acredita sola cuando llegue. Si todavía no enviaste, no uses esta dirección y creá una orden nueva.');
+        return false;
     }
     $('retryLink').hidden = false;
     show('Pago no disponible', 'Esta orden no se puede pagar. Si ya enviaste la plata, escribinos por un ticket.');

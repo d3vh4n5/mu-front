@@ -889,7 +889,7 @@ const commands = [
             <td><span class="pay-status ${statusTone(p.status)}">${esc(STATUS_LABELS[p.status] ?? p.status)}</span></td>
             <td>${esc(p.provider === 'nowpayments' ? methodLabel('usdtbsc') : methodLabel(p.paymentMethod))}</td>
             <td>${esc(p.operation ?? '-')}</td>
-            <td>${p.provider === 'nowpayments' && (p.status === 'created' || p.status === 'pending')
+            <td>${p.provider === 'nowpayments' && (p.status === 'created' || p.status === 'pending' || p.status === 'expired')
               ? `<a class="link" href="/account/pagar-usdt?id=${esc(p.id)}">Ver datos de pago</a>`
               : esc(deliveryText(p))}</td>
           </tr>`,

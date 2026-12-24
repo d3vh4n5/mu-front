@@ -2737,7 +2737,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       case 'deliver':
         askConfirm({
           title: 'Acreditar VIP',
-          message: `Se acreditan los días de este pago a la cuenta. Usalo solo si revisaste el pago en ${button.dataset.usdt ? 'NOWPayments' : 'Mercado Pago'} (por ejemplo, un monto que no coincidía).`,
+          message: `Se acreditan los días de este pago a la cuenta. Usalo solo si revisaste el pago en ${button.dataset.usdt ? 'NOWPayments' : 'Mercado Pago'} (por ejemplo, un monto que no coincidía).${button.dataset.partial ? ' El pago llegó incompleto: fijate en el Historial cuánto llegó antes de aceptar.' : ''}`,
           reasonRequired: !!button.dataset.partial,
           confirmLabel: 'Acreditar',
         },

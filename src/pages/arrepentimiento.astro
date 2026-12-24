@@ -14,7 +14,7 @@ import { legal } from '../constants/legal';
 					<p>Si compraste un VIP y te arrepentiste, completá este formulario dentro de los <strong>{legal.withdrawalDays} días corridos</strong> desde que se acreditó. No hace falta que inicies sesión ni que expliques el motivo.</p>
 					<ul>
 						<li>En el momento te damos un <strong>código de seguimiento</strong>, y también te lo mandamos por correo.</li>
-						<li>Te devolvemos el total por Mercado Pago, el mismo medio con el que pagaste.</li>
+						<li>Te devolvemos el total por el mismo medio con el que pagaste.</li>
 						<li>Se quitan de la cuenta los días de VIP de esa compra.</li>
 					</ul>
 				</div>
@@ -30,16 +30,16 @@ import { legal } from '../constants/legal';
 					<div class="input-group">
 						<label for="wEmail">Correo electrónico</label>
 						<input id="wEmail" type="email" maxlength="100" autocomplete="email" required>
-						<small>Donde te vamos a responder. Mejor si es el de tu cuenta o el que usaste en Mercado Pago.</small>
+						<small>Donde te vamos a responder. Mejor si es el de tu cuenta o el que usaste al pagar.</small>
 					</div>
 					<div class="input-group">
 						<label for="wAccount">Cuenta del juego <span class="optional">(si la sabés)</span></label>
 						<input id="wAccount" type="text" maxlength="10" autocomplete="username">
 					</div>
 					<div class="input-group">
-						<label for="wOperation">N.º de operación de Mercado Pago <span class="optional">(si lo tenés)</span></label>
+						<label for="wOperation">N.º de operación <span class="optional">(si lo tenés)</span></label>
 						<input id="wOperation" type="text" maxlength="30" inputmode="numeric">
-						<small>Figura en el comprobante y en el mail de Mercado Pago. Nos ayuda a encontrar el pago más rápido.</small>
+						<small>Figura en "Mis pagos", en el mail de tu compra o en el comprobante de Mercado Pago. Nos ayuda a encontrar el pago más rápido.</small>
 					</div>
 					<div class="input-group">
 						<label for="wMessage">Comentario <span class="optional">(opcional)</span></label>
