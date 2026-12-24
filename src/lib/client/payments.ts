@@ -1,5 +1,5 @@
-import { localTimeSuffix } from './server-clock';
-// Pagos con Mercado Pago: tipos y textos compartidos entre la cuenta, la
+import { localTimeSuffix } from './server-clock.ts';
+// Pagos (Mercado Pago y USDT): tipos y textos compartidos entre la cuenta, la
 // página de retorno y el panel de admin.
 
 export type PaymentStatus =
@@ -23,6 +23,9 @@ export type Payment = {
   statusDetail: string | null;
   paymentMethod: string | null;
   mpPaymentId: string | null;
+  provider: 'mercadopago' | 'nowpayments';
+  /** Número de operación en el proveedor que cobró. */
+  operation: string | null;
   delivered: boolean;
   /** auto = lo acreditó el sistema solo; manual = un administrador. */
   deliveredMode: 'auto' | 'manual' | null;
@@ -65,6 +68,7 @@ const METHOD_LABELS: Record<string, string> = {
   debcabal: 'Cabal Débito',
   naranja: 'Naranja',
   consumer_credits: 'Cuotas sin tarjeta',
+  usdtbsc: 'USDT (BEP20)',
 };
 
 export function methodLabel(method: string | null): string {
@@ -98,6 +102,8 @@ export function formatServerDate(value: string | null): string {
 }
 
 export function formatMoney(amount: number, currency = 'ARS'): string {
+  // La API guarda los pagos en USDT como 'USD' (columna CHAR(3))
+  if (currency === 'USD') return `${amount.toFixed(2).replace('.', ',')} USDT`;
   return new Intl.NumberFormat('es-AR', {
     style: 'currency',
     currency,

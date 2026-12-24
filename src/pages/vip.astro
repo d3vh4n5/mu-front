@@ -11,6 +11,8 @@ type VipCatalog = {
 	currency: string;
 	/** true: pago online con Mercado Pago (Checkout Pro). false: cobro por WhatsApp. */
 	checkout?: boolean;
+	/** true: además se puede pagar en USDT (otros países). */
+	usdtCheckout?: boolean;
 	/** true: compras pausadas (MP_SALES_ENABLED=false en la API). */
 	salesPaused?: boolean;
 	contact: { whatsapp: string; whatsappUrl: string } | null;
@@ -18,7 +20,7 @@ type VipCatalog = {
 		level: number;
 		name: string;
 		summary: string;
-		options: { days: number; price: number }[];
+		options: { days: number; price: number; usdt?: number }[];
 	}[];
 };
 
@@ -48,6 +50,7 @@ if (token) {
 
 const checkout = catalog?.checkout === true;
 const salesPaused = catalog?.salesPaused === true;
+const usdtCheckout = !salesPaused && catalog?.usdtCheckout === true;
 
 const money = new Intl.NumberFormat('es-AR', {
 	style: 'currency',
@@ -195,6 +198,11 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 												) : (
 													<span class="btn btn-pay btn-pay-off" aria-disabled="true">Pagos no disponibles</span>
 												)}
+												{usdtCheckout && username && option.usdt && (
+													<button type="button" class="btn btn-ghost btn-usdt js-usdt" data-level={plan.level} data-days={option.days}>
+														Pagar desde otro país ({option.usdt} USDT)
+													</button>
+												)}
 											</li>
 										);
 									})}
@@ -220,6 +228,9 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 							<li>Cuando se acredita el pago, <strong>el VIP se activa</strong> en tu cuenta.</li>
 						</ol>
 					)}
+					{usdtCheckout && (
+						<p class="pay-usdt-note">¿Estás fuera de Argentina? Los planes de 15 y 30 días se pueden pagar en USDT por la red BEP20 (BSC). El VIP se activa solo cuando llega el pago.</p>
+					)}
 					{!checkout && catalog.contact && (
 						<p class="pay-contact">WhatsApp de pagos: <a href={catalog.contact.whatsappUrl} target="_blank" rel="noopener noreferrer">+{catalog.contact.whatsapp}</a></p>
 					)}
@@ -229,7 +240,7 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 			<section class="vip-conditions">
 				<h3>Antes de aportar</h3>
 				<p>Los beneficios VIP son temporales y están sujetos a las condiciones del servidor. El aporte es voluntario, no es necesario para jugar y no otorga propiedad sobre cuentas, personajes, objetos o contenido.</p>
-				<p>Los precios están en pesos argentinos e incluyen impuestos. Si sos menor de 18, necesitás la autorización de tu madre, padre o tutor para pagar.</p>
+				<p>Los precios en pesos argentinos incluyen impuestos. Desde otros países se paga en USDT. Si sos menor de 18, necesitás la autorización de tu madre, padre o tutor para pagar.</p>
 				<a href="/terms">Leer términos y condiciones</a>
 			</section>
 		</div>
@@ -240,6 +251,38 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 <script>
 	// Checkout Pro: la API crea la orden (con el precio del catálogo) y devuelve el link de MP
 	const errorBox = document.getElementById('checkoutError');
+
+	// USDT: la API crea la orden y la página de pago muestra dirección y monto
+	document.querySelectorAll<HTMLButtonElement>('.js-usdt').forEach((button) => {
+		button.addEventListener('click', async () => {
+			button.disabled = true;
+			if (errorBox) errorBox.hidden = true;
+			try {
+				const res = await fetch('/api/account/payments/usdt/checkout', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ level: Number(button.dataset.level), days: Number(button.dataset.days) }),
+				});
+				const data = await res.json().catch(() => ({}));
+				if (res.status === 401) {
+					window.location.hash = 'login';
+					throw new Error('Tu sesión venció. Volvé a ingresar para comprar.');
+				}
+				if (!res.ok || !data.id) {
+					const message = Array.isArray(data.message) ? data.message.join(', ') : data.message;
+					throw new Error(message || 'No se pudo iniciar el pago. Probá de nuevo en un rato.');
+				}
+				window.location.href = `/account/pagar-usdt?id=${encodeURIComponent(data.id)}`;
+			} catch (error) {
+				if (errorBox) {
+					errorBox.textContent = (error as Error).message;
+					errorBox.hidden = false;
+				}
+				button.disabled = false;
+			}
+		});
+	});
 	document.querySelectorAll<HTMLButtonElement>('.js-checkout').forEach((button) => {
 		button.addEventListener('click', async () => {
 			const buttons = document.querySelectorAll<HTMLButtonElement>('.js-checkout');
@@ -284,6 +327,25 @@ function savingVsShortest(options: { days: number; price: number }[], option: { 
 		border-left: 3px solid var(--color-error);
 		background: rgba(0, 0, 0, 0.25);
 		text-align: center;
+	}
+
+	.btn-usdt {
+		margin-top: 4px;
+		font-size: 11px;
+		cursor: pointer;
+	}
+
+	.btn-usdt:disabled {
+		opacity: 0.6;
+		cursor: wait;
+	}
+
+	.pay-usdt-note {
+		max-width: 620px;
+		margin: 16px auto 0;
+		text-align: center;
+		font-size: 13px;
+		line-height: 1.6;
 	}
 
 	.btn-pay:disabled {
