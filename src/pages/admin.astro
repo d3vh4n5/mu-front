@@ -41,7 +41,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   { group: 'Juego', items: [
     { id: 'gm', label: 'Herramientas GM', title: 'Herramientas GM', desc: 'Armador de comandos, items y zen con los datos del servidor.' },
     { id: 'vip', label: 'VIP', title: 'Cuentas VIP', desc: 'VIP vigentes, vencimientos y altas manuales.' },
-    { id: 'payments', label: 'Pagos', title: 'Pagos', desc: 'Cobros de Mercado Pago y entregas de beneficios.' },
+    { id: 'payments', label: 'Pagos', title: 'Pagos', desc: 'Cobros de Mercado Pago y USDT, y entregas de beneficios.' },
     { id: 'benefits', label: 'Beneficios', title: 'Beneficios y promociones', desc: 'Bienvenida para cuentas nuevas y promociones con fecha.' },
     { id: 'play', label: 'Cliente 3D', title: 'Cliente 3D web', desc: 'Quién puede jugar desde el navegador (mucampana.com/play).' },
   ] },
@@ -423,7 +423,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
 
       <section data-panel="payments" class="panel" hidden>
         <div class="panel-title">
-          <h2>Pagos (Mercado Pago)</h2>
+          <h2>Pagos</h2>
           <button type="button" class="link-button" id="refreshPayments">Actualizar</button>
         </div>
 
@@ -2504,7 +2504,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     items: AdminPayment[];
     total: number;
     summary: {
-      currency: string; monthApprovedAmount: number; monthApprovedCount: number;
+      currency: string; monthApprovedUsdt: number; monthApprovedAmount: number; monthApprovedCount: number;
       monthByStatus: Partial<Record<PaymentStatus, number>>; approvedNotDelivered: number;
       stalePending: number; stalePendingDays: number; inMediation: number; mailFailed: number;
     };
@@ -2538,6 +2538,11 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       : '<span class="pay-mode" title="Lo hizo el sistema solo (webhook de MP o conciliación)">Automático</span>';
   }
 
+  /** Medio de pago; las órdenes USDT lo muestran aunque todavía no pagaron. */
+  function payMethod(p: AdminPayment) {
+    return methodLabel(p.provider === 'nowpayments' ? 'usdtbsc' : p.paymentMethod);
+  }
+
   function payDelivery(p: AdminPayment) {
     if (p.revoked) return `<span class="st-pay-bad">Revocado</span> ${payMode(p.revokedMode, p.revokedBy)}`;
     if (p.delivered) return `<span class="st-pay-ok">Acreditado</span> ${payMode(p.deliveredMode, p.deliveredBy)}`;
@@ -2559,6 +2564,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     const stat = (label: string, value: string) => `<dl class="vip-stat"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></dl>`;
     box.innerHTML = [
       stat('Cobrado este mes', formatMoney(s.monthApprovedAmount, s.currency)),
+      stat('Cobrado en USDT este mes', formatMoney(s.monthApprovedUsdt, 'USD')),
       stat('Aprobados este mes', fmtNum(s.monthApprovedCount)),
       stat('Pendientes este mes', fmtNum(s.monthByStatus.pending ?? 0)),
       stat('Rechazados este mes', fmtNum(s.monthByStatus.rejected ?? 0)),
@@ -2581,7 +2587,7 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
       list.innerHTML = data.items.length ? `
         <div class="table-scroll">
           <table class="adm-table">
-            <thead><tr><th>Fecha</th><th>Cuenta</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Medio</th><th>N.º MP</th><th>VIP</th><th>Mail</th><th></th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Cuenta</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Medio</th><th>N.º operación</th><th>VIP</th><th>Mail</th><th></th></tr></thead>
             <tbody>
               ${data.items.map((p) => `
                 <tr>
@@ -2589,9 +2595,9 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
                   <td><button type="button" class="link-button" data-open-account="${esc(p.account)}"><strong>${esc(p.account)}</strong></button></td>
                   <td>VIP ${esc(p.days)} días</td>
                   <td>${esc(formatMoney(p.amount, p.currency))}</td>
-                  <td>${payBadge(p.status)}${p.statusDetail === 'amount_mismatch' ? ' <span class="pay-alert" title="El monto cobrado no coincide">monto!</span>' : ''}${p.statusDetail === 'in_mediation' ? ' <span class="pay-alert" title="El comprador abrió un reclamo en Mercado Pago. Revisalo en tu cuenta de MP: si termina en reembolso o contracargo, el VIP se quita solo">en reclamo</span>' : ''}${p.stalePending ? ' <span class="pay-alert" title="Pendiente hace mucho: ya no se consulta solo. Usá Reconsultar en MP o revisalo en Mercado Pago">revisar</span>' : ''}</td>
-                  <td>${esc(methodLabel(p.paymentMethod))}</td>
-                  <td>${esc(p.mpPaymentId ?? '-')}</td>
+                  <td>${payBadge(p.status)}${p.statusDetail === 'amount_mismatch' ? ' <span class="pay-alert" title="El monto cobrado no coincide">monto!</span>' : ''}${p.statusDetail === 'partially_paid' ? ' <span class="pay-alert" title="Llegó menos USDT de lo pedido. Desde el detalle podés acreditarlo igual">incompleto</span>' : ''}${p.statusDetail === 'in_mediation' ? ' <span class="pay-alert" title="El comprador abrió un reclamo en Mercado Pago. Revisalo en tu cuenta de MP: si termina en reembolso o contracargo, el VIP se quita solo">en reclamo</span>' : ''}${p.stalePending ? ' <span class="pay-alert" title="Pendiente hace mucho: ya no se consulta solo. Usá Reconsultar o revisalo en la cuenta del medio de pago">revisar</span>' : ''}</td>
+                  <td>${esc(payMethod(p))}</td>
+                  <td>${esc(p.operation ?? '-')}</td>
                   <td>${payDelivery(p)}</td>
                   <td>${payMail(p)}</td>
                   <td><button type="button" class="btn btn-ghost adm-small" data-pay-open="${esc(p.id)}">Detalle</button></td>
@@ -2618,15 +2624,17 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     try {
       const [p] = await Promise.all([api<AdminPaymentDetail>(`payments/${encodeURIComponent(id)}`), loadServerClock()]);
       const canRevoke = p.delivered && !p.revoked;
-      const canDeliver = p.status === 'approved' && !p.delivered;
+      const usdt = p.provider === 'nowpayments';
+      const partial = usdt && p.status === 'pending' && p.statusDetail === 'partially_paid';
+      const canDeliver = (p.status === 'approved' && !p.delivered) || partial;
       const canResend = p.delivered || p.revoked || p.status === 'refunded';
       box.innerHTML = `
-        <div class="detail" data-payment="${esc(p.id)}" data-refund-info="${esc(`${p.account}, ${formatMoney(p.amount, p.currency)}, operación ${p.mpPaymentId ?? '-'}`)}">
+        <div class="detail" data-payment="${esc(p.id)}" data-refund-info="${esc(`${p.account}, ${formatMoney(p.amount, p.currency)}, operación ${p.operation ?? '-'}`)}">
           <div class="detail-head">
             <h3>Pago ${payBadge(p.status)}</h3>
             <div class="row-actions">
-              <button type="button" class="btn btn-ghost adm-small" data-pay-act="recheck">Reconsultar en MP</button>
-              ${canDeliver ? '<button type="button" class="btn adm-small" data-pay-act="deliver">Acreditar VIP</button>' : ''}
+              <button type="button" class="btn btn-ghost adm-small" data-pay-act="recheck">${usdt ? 'Reconsultar' : 'Reconsultar en MP'}</button>
+              ${canDeliver ? `<button type="button" class="btn adm-small" data-pay-act="deliver" data-usdt="${usdt ? '1' : ''}" data-partial="${partial ? '1' : ''}">Acreditar VIP</button>` : ''}
               ${canRevoke ? '<button type="button" class="btn btn-danger adm-small" data-pay-act="revoke">Quitar VIP</button>' : ''}
               ${p.refundBlocker || p.refundStatus === 'processing' || p.refundStatus === 'in_process' ? '' : `<button type="button" class="btn btn-danger adm-small" data-pay-act="refund">${p.refundStatus === 'uncertain' ? 'Reintentar devolución' : 'Devolver pago'}</button>`}
               ${p.status === 'refunded' ? `<a class="btn btn-ghost adm-small" href="${esc(receiptUrl(p.id))}" target="_blank" rel="noopener">Comprobante</a>` : ''}
@@ -2639,10 +2647,10 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
             <div><dt>Plan</dt><dd>VIP ${esc(p.days)} días</dd></div>
             <div><dt>Monto</dt><dd>${esc(formatMoney(p.amount, p.currency))}</dd></div>
             <div><dt>Detalle de estado</dt><dd>${esc(p.statusDetail ?? '-')}</dd></div>
-            <div><dt>Medio de pago</dt><dd>${esc(methodLabel(p.paymentMethod))}</dd></div>
-            <div><dt>Correo del pagador (MP)</dt><dd>${esc(p.payerEmail ?? '-')}</dd></div>
-            <div><dt>N.º operación MP</dt><dd>${esc(p.mpPaymentId ?? '-')}</dd></div>
-            <div><dt>Orden (external_reference)</dt><dd>${esc(p.id)}</dd></div>
+            <div><dt>Medio de pago</dt><dd>${esc(payMethod(p))}</dd></div>
+            ${usdt ? '' : `<div><dt>Correo del pagador (MP)</dt><dd>${esc(p.payerEmail ?? '-')}</dd></div>`}
+            <div><dt>${usdt ? 'N.º de cobro NOWPayments' : 'N.º operación MP'}</dt><dd>${esc(p.operation ?? '-')}</dd></div>
+            <div><dt>Orden</dt><dd>${esc(p.id)}</dd></div>
             <div><dt>Creado</dt><dd>${esc(formatServerDate(p.createdAt))}</dd></div>
             <div><dt>Pagado</dt><dd>${esc(formatServerDate(p.paidAt))}</dd></div>
             <div><dt>Acreditado</dt><dd>${p.delivered ? `${esc(formatServerDate(p.deliveredAt))} ${payMode(p.deliveredMode, p.deliveredBy)}` : payDelivery(p)}</dd></div>
@@ -2727,7 +2735,12 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
           .finally(() => (button.disabled = false));
         break;
       case 'deliver':
-        askConfirm({ title: 'Acreditar VIP', message: 'Se acreditan los días de este pago a la cuenta. Usalo solo si revisaste el pago en Mercado Pago (por ejemplo, un monto que no coincidía).', reasonRequired: false, confirmLabel: 'Acreditar' },
+        askConfirm({
+          title: 'Acreditar VIP',
+          message: `Se acreditan los días de este pago a la cuenta. Usalo solo si revisaste el pago en ${button.dataset.usdt ? 'NOWPayments' : 'Mercado Pago'} (por ejemplo, un monto que no coincidía).${button.dataset.partial ? ' El pago llegó incompleto: fijate en el Historial cuánto llegó antes de aceptar.' : ''}`,
+          reasonRequired: !!button.dataset.partial,
+          confirmLabel: 'Acreditar',
+        },
           (reason) => payAction(id, 'deliver', reason ? { reason } : {}));
         break;
       case 'resend-mail':

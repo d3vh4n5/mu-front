@@ -887,14 +887,16 @@ const commands = [
             <td>VIP ${esc(p.days)} días</td>
             <td>${esc(formatMoney(p.amount, p.currency))}</td>
             <td><span class="pay-status ${statusTone(p.status)}">${esc(STATUS_LABELS[p.status] ?? p.status)}</span></td>
-            <td>${esc(methodLabel(p.paymentMethod))}</td>
-            <td>${esc(p.mpPaymentId ?? '-')}</td>
-            <td>${esc(deliveryText(p))}</td>
+            <td>${esc(p.provider === 'nowpayments' ? methodLabel('usdtbsc') : methodLabel(p.paymentMethod))}</td>
+            <td>${esc(p.operation ?? '-')}</td>
+            <td>${p.provider === 'nowpayments' && (p.status === 'created' || p.status === 'pending' || p.status === 'expired')
+              ? `<a class="link" href="/account/pagar-usdt?id=${esc(p.id)}">Ver datos de pago</a>`
+              : esc(deliveryText(p))}</td>
           </tr>`,
         )
         .join('');
       paymentsEl.innerHTML = `<div class="pay-table-wrap"><table class="pay-table">
-        <thead><tr><th>Fecha</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Medio</th><th>N.º operación MP</th><th>VIP</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Medio</th><th>N.º operación</th><th>VIP</th></tr></thead>
         <tbody>${rows}</tbody></table></div>`;
     }
     moreButton?.toggleAttribute('hidden', payments.length >= paymentsTotal);
