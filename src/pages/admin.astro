@@ -2482,6 +2482,8 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
   // ---------------------------------------------------------------- pagos
   type AdminPayment = Payment & {
     account: string; refundBlocker: string | null; refundStatus: string | null; payerEmail: string | null; mpPreferenceId: string | null;
+    /** USDT: dirección única de la orden, monto pedido, hash del jugador y lo que llegó. */
+    payAddress?: string | null; payAmount?: number | null; payinHash?: string | null; actuallyPaid?: number | null;
     vipLevelBefore: number | null; vipExpiresBefore: string | null; revokedAt: string | null; updatedAt: string;
     /** Cuenta del admin si fue manual. */
     deliveredBy: string | null; revokedBy: string | null;
@@ -2536,6 +2538,24 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
     return mode === 'manual'
       ? `<span class="pay-mode pay-mode-manual" title="Lo hizo un administrador desde el panel">Manual${admin ? ` · ${esc(admin)}` : ''}</span>`
       : '<span class="pay-mode" title="Lo hizo el sistema solo (webhook de MP o conciliación)">Automático</span>';
+  }
+
+  /** Link a BscScan si el valor tiene el formato de BSC; si no, el texto solo. */
+  function bscLink(value: string | null | undefined, kind: 'address' | 'tx') {
+    if (!value) return '-';
+    const ok = kind === 'tx' ? /^0x[0-9a-f]{64}$/i.test(value) : /^0x[0-9a-f]{40}$/i.test(value);
+    const text = `<span class="hash">${esc(value)}</span>`;
+    return ok
+      ? `<a class="link" href="https://bscscan.com/${kind}/${esc(value)}" target="_blank" rel="noopener" title="Ver en BscScan">${text}</a>`
+      : text;
+  }
+
+  /** Lo que llegó contra lo pedido (USDT). */
+  function usdtReceived(p: AdminPayment) {
+    if (p.actuallyPaid === null || p.actuallyPaid === undefined) return '-';
+    const short = p.payAmount !== null && p.payAmount !== undefined && p.actuallyPaid < p.payAmount;
+    const text = `${p.actuallyPaid} USDT${p.payAmount !== null && p.payAmount !== undefined ? ` de ${p.payAmount}` : ''}`;
+    return short ? `<span class="pay-alert">${esc(text)}</span>` : esc(text);
   }
 
   /** Medio de pago; las órdenes USDT lo muestran aunque todavía no pagaron. */
@@ -2651,6 +2671,12 @@ const NAV: { group: string; items: { id: string; label: string; title: string; d
             ${usdt ? '' : `<div><dt>Correo del pagador (MP)</dt><dd>${esc(p.payerEmail ?? '-')}</dd></div>`}
             <div><dt>${usdt ? 'N.º de cobro NOWPayments' : 'N.º operación MP'}</dt><dd>${esc(p.operation ?? '-')}</dd></div>
             <div><dt>Orden</dt><dd>${esc(p.id)}</dd></div>
+            ${usdt ? `
+              <div><dt>Dirección de pago (billetera de destino)</dt><dd>${bscLink(p.payAddress, 'address')}</dd></div>
+              <div><dt>Hash de la transacción</dt><dd>${p.payinHash
+                ? bscLink(p.payinHash, 'tx')
+                : `-${['approved', 'pending', 'refunded'].includes(p.status) ? ' <small class="muted">(tocá Reconsultar para traerlo)</small>' : ''}`}</dd></div>
+              <div><dt>Llegó</dt><dd>${usdtReceived(p)}</dd></div>` : ''}
             <div><dt>Creado</dt><dd>${esc(formatServerDate(p.createdAt))}</dd></div>
             <div><dt>Pagado</dt><dd>${esc(formatServerDate(p.paidAt))}</dd></div>
             <div><dt>Acreditado</dt><dd>${p.delivered ? `${esc(formatServerDate(p.deliveredAt))} ${payMode(p.deliveredMode, p.deliveredBy)}` : payDelivery(p)}</dd></div>
